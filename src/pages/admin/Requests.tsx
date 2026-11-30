@@ -399,6 +399,11 @@ export function Requests({ mode = "all" }: { mode?: keyof typeof PAGE_TITLE }) {
                         {c.full_name}
                       </button>
                       <div className="text-xs text-slate-500">{c.country ?? c.email}</div>
+                      {c.tracking?.agent && (
+                        <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-bold text-violet-700" title="Added by a partner agent">
+                          via agent · {c.tracking.agent}
+                        </div>
+                      )}
                       {docCount(c) > 0 && (
                         <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
                           <FileText className="h-3 w-3" /> {docCount(c)} document{docCount(c) > 1 ? "s" : ""} · {formatSlot(lastUpload(c), { weekday: undefined })}
@@ -921,6 +926,8 @@ function Detail({ c, all, onClose, onSaved, onNext }: { c: Row; all: Row[]; onCl
     ["Message", c.message],
     ["Source", [c.tracking.utm_source, c.tracking.utm_medium, c.tracking.utm_campaign].filter(Boolean).join(" / ") || c.tracking.referrer],
     ["Received", new Date(c.created_at).toLocaleString()],
+    ["Added by agent", c.tracking.agent ?? null],
+    ["Academic level", c.tracking.level ?? null],
     ["Referred by", referredBy ? `${referredBy.full_name} (${referredBy.email})` : c.tracking.ref ? `Code ${c.tracking.ref}` : null],
     ["Referrals", referrals.length ? `${referrals.length}: ${referrals.map((x) => x.full_name).join(", ")}` : null],
     ...enrolmentRows(c),

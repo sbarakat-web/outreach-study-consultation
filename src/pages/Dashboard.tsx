@@ -33,7 +33,7 @@ interface CandidateContext {
 const useCandidate = () => useOutletContext<CandidateContext>();
 
 // A required document counts once it has a file that wasn't rejected.
-const requiredProgress = (c: Consultation, docs: DocumentRow[]) => {
+export const requiredProgress = (c: Consultation, docs: DocumentRow[]) => {
   const required = documentTypesFor(c.study_path).filter((t) => t.required);
   const done = required.filter((t) => docs.some((d) => d.doc_type === t.key && d.review_status !== "rejected")).length;
   return { done, total: required.length };
@@ -750,7 +750,7 @@ export function DocumentsPage() {
   );
 }
 
-function DocumentSlot({
+export function DocumentSlot({
   type,
   files,
   c,

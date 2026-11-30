@@ -9,7 +9,7 @@ import { useI18n } from "../lib/i18n";
 type Mode = "code" | "password" | "forgot";
 
 export function Login() {
-  const { session, isAdmin, isPresenter, loading: authLoading } = useAuth();
+  const { session, isAdmin, isPresenter, isAgent, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { t } = useI18n();
   const [params] = useSearchParams();
@@ -26,9 +26,9 @@ export function Login() {
 
   useEffect(() => {
     if (!session || authLoading) return;
-    const destination = requestedNext || (isAdmin ? "/admin" : isPresenter ? "/onlinesessions?present=1" : "/dashboard");
+    const destination = requestedNext || (isAdmin ? "/admin" : isPresenter ? "/onlinesessions?present=1" : isAgent ? "/agent" : "/dashboard");
     navigate(destination, { replace: true });
-  }, [session, authLoading, isAdmin, isPresenter, navigate, requestedNext]);
+  }, [session, authLoading, isAdmin, isPresenter, isAgent, navigate, requestedNext]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

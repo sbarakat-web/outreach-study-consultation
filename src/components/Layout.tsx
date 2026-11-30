@@ -9,14 +9,14 @@ import { LANGS, useI18n, type Lang } from "../lib/i18n";
 const WEBSITE = "https://outreachstudy.eu";
 
 export function Layout() {
-  const { session, isAdmin, signOut } = useAuth();
+  const { session, isAdmin, isAgent, signOut } = useAuth();
   const navigate = useNavigate();
   const { lang, setLang, t } = useI18n();
   const [languageOpen, setLanguageOpen] = useState(false);
   const languageMenuRef = useRef<HTMLDivElement>(null);
   const activeLanguage = LANGS.find((language) => language.code === lang) ?? LANGS[0];
   // Inside the signed-in app (dashboard/admin): no footer, tab bar on phones.
-  const inApp = /^\/(dashboard|admin)(\/|$)/.test(useLocation().pathname);
+  const inApp = /^\/(dashboard|admin|agent)(\/|$)/.test(useLocation().pathname);
 
   useEffect(() => {
     if (!languageOpen) return;
@@ -37,7 +37,7 @@ export function Layout() {
       >
         {!inApp && <div aria-hidden className="h-1 bg-brand" />}
         <div className={`mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 ${inApp ? "h-16 sm:h-[70px]" : "py-3"}`}>
-          <Link to={isAdmin ? "/admin" : session ? "/dashboard" : "/"} aria-label="Outreach — home" className="shrink-0">
+          <Link to={isAdmin ? "/admin" : isAgent ? "/agent" : session ? "/dashboard" : "/"} aria-label="Outreach — home" className="shrink-0">
             <img src="/logo.png" alt="Outreach — Study in Malta" width={1102} height={180} className="h-7 w-auto max-w-[52vw] sm:h-10 sm:max-w-none" />
           </Link>
           {inApp && isAdmin && <AdminSearch />}
@@ -96,6 +96,10 @@ export function Layout() {
                     <NavLink to="/admin" className={navClass}>
                       {t("nav.admin")}
                     </NavLink>
+                  ) : isAgent ? (
+                    <NavLink to="/agent" className={navClass}>
+                      My students
+                    </NavLink>
                   ) : (
                     <NavLink to="/dashboard" className={navClass}>
                       {t("nav.myApplication")}
@@ -103,7 +107,7 @@ export function Layout() {
                   ))}
                 {inApp && (
                   <Link
-                    to={isAdmin ? "/admin/settings" : "/dashboard/settings"}
+                    to={isAdmin ? "/admin/settings" : isAgent ? "/agent/account" : "/dashboard/settings"}
                     aria-label="My account"
                     title={session.user.email ?? ""}
                     className="flex items-center gap-3 rounded-full py-1 pl-1 pr-1 text-[15px] text-slate-500 transition hover:text-navy sm:pr-3"

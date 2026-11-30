@@ -7,6 +7,8 @@ interface AuthState {
   isAdmin: boolean;
   /** Session presenter (runs /onlinesessions, records outcomes). Admins have every presenter right too. */
   isPresenter: boolean;
+  /** Partner agent: adds their own students and uploads their documents (/agent). */
+  isAgent: boolean;
   loading: boolean;
   signOut: () => Promise<void>;
 }
@@ -15,6 +17,7 @@ const AuthContext = createContext<AuthState>({
   session: null,
   isAdmin: false,
   isPresenter: false,
+  isAgent: false,
   loading: true,
   signOut: async () => {},
 });
@@ -23,6 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isPresenter, setIsPresenter] = useState(false);
+  const [isAgent, setIsAgent] = useState(false);
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
 
@@ -42,13 +46,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!userId) {
       setIsAdmin(false);
       setIsPresenter(false);
+      setIsAgent(false);
       setLoading(false);
       return;
     }
     setLoading(true);
-    Promise.all([supabase.rpc("is_admin"), supabase.rpc("is_session_presenter")]).then(([admin, presenter]) => {
+    Promise.all([supabase.rpc("is_admin"), supabase.rpc("is_session_presenter"), supabase.rpc("is_agent")]).then(([admin, presenter, agent]) => {
       setIsAdmin(admin.data === true);
       setIsPresenter(presenter.data === true);
+      setIsAgent(agent.data === true);
       setLoading(false);
     });
   }, [userId, ready]);
@@ -57,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   };
 
-  return <AuthContext.Provider value={{ session, isAdmin, isPresenter, loading, signOut }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, isAdmin, isPresenter, isAgent, loading, signOut }}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);

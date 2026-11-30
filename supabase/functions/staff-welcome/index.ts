@@ -1,5 +1,5 @@
 // Welcome email for a new team member, sent by the Team page right after they are added (admin only).
-//   POST { email, role: "admin" | "presenter" }
+//   POST { email, role: "admin" | "presenter" | "agent" }
 // Creates their sign-in account if needed and emails a one-click sign-in link (valid 1 hour),
 // with replies going to the main admin.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -33,6 +33,17 @@ const ROLES = {
       "See booked candidates and their brief before each session",
       "Present the guided session and record the outcome",
       "Get an email 10 minutes before every session with a one-click link",
+    ],
+  },
+  agent: {
+    table: "agents",
+    path: "/agent",
+    label: "partner agent",
+    intro: "You now have your own agent dashboard on the Outreach consultation platform.",
+    can: [
+      "Add your students: full name, email, nationality and the programme they choose",
+      "Upload each student's documents (CV, passport, certificates…)",
+      "Follow every student's progress: booked call, interview and next steps",
     ],
   },
 } as const;

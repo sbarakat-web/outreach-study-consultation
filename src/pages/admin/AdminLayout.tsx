@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
-import { AlertTriangle, GraduationCap, BarChart3, Bell, CalendarCheck, CalendarDays, CalendarX2, Clock, FileCheck2, Mail, Presentation, School, Settings, UserRoundX, Users, UsersRound } from "lucide-react";
+import { AlertTriangle, Briefcase, GraduationCap, BarChart3, Bell, CalendarCheck, CalendarDays, CalendarX2, Clock, FileCheck2, Mail, Presentation, School, Settings, UserRoundX, Users, UsersRound } from "lucide-react";
 import type { TabItem } from "../../components/TabBar";
 import { AppShell, Fab } from "../../components/dash";
 import { supabase } from "../../lib/supabase";
@@ -99,6 +99,7 @@ export function AdminLayout() {
     { to: "/onlinesessions?present=1", label: "Online sessions", icon: Presentation },
     { to: "/admin/sessions", label: "Session stats", icon: BarChart3 },
     { to: "/admin/email-marketing", label: "Email marketing", icon: Mail },
+    { to: "/admin/agents", label: "Agents", icon: Briefcase },
     { to: "/admin/team", label: "Team", icon: Users },
     { to: "/admin/settings", label: "My account", icon: Settings },
   ];

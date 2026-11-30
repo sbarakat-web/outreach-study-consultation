@@ -3,16 +3,19 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { Spinner } from "./ui";
 
-// admin: only admins; candidate: admins are sent to the admin area instead.
-export function RequireAuth({ admin, candidate, children }: { admin?: boolean; candidate?: boolean; children: ReactNode }) {
-  const { session, isAdmin, isPresenter, loading } = useAuth();
+// admin: only admins; agent: only partner agents; candidate: staff and agents are sent to their own area instead.
+export function RequireAuth({ admin, agent, candidate, children }: { admin?: boolean; agent?: boolean; candidate?: boolean; children: ReactNode }) {
+  const { session, isAdmin, isPresenter, isAgent, loading } = useAuth();
   const location = useLocation();
   const isAdminPreview = candidate && isAdmin && new URLSearchParams(location.search).has("preview");
+  const home = isAdmin ? "/admin" : isPresenter ? "/onlinesessions?present=1" : isAgent ? "/agent" : "/dashboard";
 
   if (loading) return <Spinner />;
   if (!session) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
-  if (admin && !isAdmin) return <Navigate to={isPresenter ? "/onlinesessions?present=1" : "/dashboard"} replace />;
+  if (admin && !isAdmin) return <Navigate to={home} replace />;
+  if (agent && !isAgent) return <Navigate to={home} replace />;
   if (candidate && isAdmin && !isAdminPreview) return <Navigate to="/admin" replace />;
   if (candidate && isPresenter && !isAdminPreview) return <Navigate to="/onlinesessions?present=1" replace />;
+  if (candidate && isAgent && !isAdminPreview) return <Navigate to="/agent" replace />;
   return <>{children}</>;
 }

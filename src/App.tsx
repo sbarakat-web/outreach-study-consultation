@@ -25,6 +25,14 @@ const SessionsDashboard = lazy(() => import("./pages/admin/SessionsDashboard").t
 const AdminAccount = lazy(() => import("./pages/admin/AdminLayout").then((m) => ({ default: m.AdminAccount })));
 const Team = lazy(() => import("./pages/admin/Team").then((m) => ({ default: m.Team })));
 const EmailMarketing = lazy(() => import("./pages/admin/EmailMarketing").then((m) => ({ default: m.EmailMarketing })));
+const Agents = lazy(() => import("./pages/admin/Agents").then((m) => ({ default: m.Agents })));
+const agentPage = (name: "AgentLayout" | "AgentStudents" | "AgentAddStudent" | "AgentStudentPage" | "AgentAccount") =>
+  lazy(() => import("./pages/agent/AgentPortal").then((m) => ({ default: m[name] })));
+const AgentLayout = agentPage("AgentLayout");
+const AgentStudents = agentPage("AgentStudents");
+const AgentAddStudent = agentPage("AgentAddStudent");
+const AgentStudentPage = agentPage("AgentStudentPage");
+const AgentAccount = agentPage("AgentAccount");
 const SchoolVisaProcess = lazy(() => import("./pages/admin/SchoolVisaProcess").then((m) => ({ default: m.SchoolVisaProcess })));
 
 export function App() {
@@ -71,6 +79,20 @@ export function App() {
               <Route path="invite" element={<InvitePage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
+            {/* Partner agents: their own students and documents only. */}
+            <Route
+              path="agent"
+              element={
+                <RequireAuth agent>
+                  <AgentLayout />
+                </RequireAuth>
+              }
+            >
+              <Route index element={<AgentStudents />} />
+              <Route path="add" element={<AgentAddStudent />} />
+              <Route path="students/:id" element={<AgentStudentPage />} />
+              <Route path="account" element={<AgentAccount />} />
+            </Route>
             <Route
               path="admin"
               element={
@@ -93,6 +115,7 @@ export function App() {
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="sessions" element={<SessionsDashboard />} />
               <Route path="team" element={<Team />} />
+              <Route path="agents" element={<Agents />} />
               <Route path="email-marketing" element={<EmailMarketing />} />
               <Route path="settings" element={<AdminAccount />} />
             </Route>
