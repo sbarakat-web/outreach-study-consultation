@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Plus, Save, School, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Columns3, GripVertical, Mail, Phone, Plus, Save, School, Table2, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { Alert, Button, Card, Spinner } from "../../components/ui";
 import { PageTitle } from "../../components/dash";
 
 const SOURCE = "school_visa_process";
 const STATUSES = [
-  { value: "reviewing", label: "Reviewing", style: "bg-blue-500 text-white" },
-  { value: "fee_paid", label: "Fee Paid", style: "bg-amber-500 text-white" },
-  { value: "approved", label: "Approved", style: "bg-emerald-500 text-white" },
-  { value: "not_approved", label: "Not Approved", style: "bg-red-500 text-white" },
+  { value: "reviewing", label: "Reviewing", style: "bg-blue-500 text-white", column: "bg-blue-50 ring-blue-200", dot: "bg-blue-500", hint: "School is reviewing the application" },
+  { value: "fee_paid", label: "Fee Paid", style: "bg-amber-500 text-white", column: "bg-amber-50 ring-amber-200", dot: "bg-amber-500", hint: "Fee paid, waiting for the visa decision" },
+  { value: "approved", label: "Approved", style: "bg-emerald-500 text-white", column: "bg-emerald-50 ring-emerald-200", dot: "bg-emerald-500", hint: "Visa approved" },
+  { value: "not_approved", label: "Not Approved", style: "bg-red-500 text-white", column: "bg-red-50 ring-red-200", dot: "bg-red-500", hint: "Not approved" },
 ] as const;
+// The main path; Not Approved is a separate outcome reachable from any step.
+const PATH: ProcessStatus[] = ["reviewing", "fee_paid", "approved"];
+const VIEW_KEY = "school_visa_view";
 
 type ProcessStatus = (typeof STATUSES)[number]["value"];
 interface ProcessRow {
@@ -38,6 +41,21 @@ export function SchoolVisaProcess() {
   const [rows, setRows] = useState<ProcessRow[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
+  const [view, setView] = useState<"board" | "table">(() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) === "table" ? "table" : "board";
+    } catch {
+      return "board";
+    }
+  });
+  const pickView = (v: "board" | "table") => {
+    setView(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* private mode */
+    }
+  };
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from("consultations").select("id, full_name, email, whatsapp, admin_notes, tracking, created_at, updated_at").order("created_at", { ascending: false }).limit(5000);
@@ -76,9 +94,29 @@ export function SchoolVisaProcess() {
     <div className="space-y-6">
       <PageTitle
         actions={
-          <Button onClick={() => setAdding(true)}>
-            <Plus className="h-4 w-4" /> Add application
-          </Button>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex rounded-full bg-slate-100 p-1 text-xs font-bold" role="tablist" aria-label="View">
+              {(
+                [
+                  ["board", "Board", Columns3],
+                  ["table", "Table", Table2],
+                ] as const
+              ).map(([key, label, Icon]) => (
+                <button
+                  key={key}
+                  role="tab"
+                  aria-selected={view === key}
+                  onClick={() => pickView(key)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 ${view === key ? "bg-white text-brand shadow-sm" : "text-slate-500 hover:text-navy"}`}
+                >
+                  <Icon className="h-3.5 w-3.5" /> {label}
+                </button>
+              ))}
+            </span>
+            <Button onClick={() => setAdding(true)}>
+              <Plus className="h-4 w-4" /> Add application
+            </Button>
+          </span>
         }
       >
         School / Visa Process
@@ -102,6 +140,8 @@ export function SchoolVisaProcess() {
             <p className="mt-1 text-sm text-slate-500">Add the first candidate manually. Nothing will be sent to them.</p>
           </div>
         </Card>
+      ) : view === "board" ? (
+        <ProcessBoard rows={rows} onUpdate={update} onRemove={remove} />
       ) : (
         <Card>
           <div className="overflow-x-auto">
@@ -216,5 +256,169 @@ function AddApplication({ onClose, onAdded }: { onClose: () => void; onAdded: ()
         <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" loading={saving}>Add application</Button></div>
       </form>
     </Card>
+  );
+}
+
+type UpdateFn = (row: ProcessRow, fields: { status?: ProcessStatus; comment?: string; phone?: string }) => Promise<void>;
+
+/** Board: one column per step. Drag a card to another column, or use Back / Next / Move to. */
+function ProcessBoard({ rows, onUpdate, onRemove }: { rows: ProcessRow[]; onUpdate: UpdateFn; onRemove: (row: ProcessRow) => void }) {
+  const [over, setOver] = useState<ProcessStatus | null>(null);
+  const move = (id: string, status: ProcessStatus) => {
+    const row = rows.find((r) => r.id === id);
+    if (row && statusOf(row) !== status) onUpdate(row, { status });
+  };
+  return (
+    <div className="space-y-3">
+      {/* Steps overview */}
+      <ol className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500">
+        {PATH.map((s, i) => (
+          <li key={s} className="flex items-center gap-2">
+            {i > 0 && <ArrowRight className="h-3.5 w-3.5 text-slate-300" />}
+            <span className="inline-flex items-center gap-1.5">
+              <span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] text-white ${statusMeta(s).dot}`}>{i + 1}</span>
+              {statusMeta(s).label}
+            </span>
+          </li>
+        ))}
+        <li className="ml-1 text-slate-400">· or Not Approved</li>
+      </ol>
+
+      <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+        <div className="grid min-w-[960px] grid-cols-4 gap-3">
+          {STATUSES.map((col) => {
+            const items = rows.filter((r) => statusOf(r) === col.value);
+            return (
+              <section
+                key={col.value}
+                aria-label={col.label}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setOver(col.value);
+                }}
+                onDragLeave={() => setOver((o) => (o === col.value ? null : o))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setOver(null);
+                  move(e.dataTransfer.getData("text/plain"), col.value);
+                }}
+                className={`flex min-h-[24rem] flex-col rounded-3xl p-3 ring-1 transition ${col.column} ${over === col.value ? "ring-2 ring-brand" : ""}`}
+              >
+                <header className="mb-3 flex items-center justify-between gap-2 px-1">
+                  <span className="flex items-center gap-2">
+                    <span className={`h-2.5 w-2.5 rounded-full ${col.dot}`} />
+                    <span className="text-sm font-black text-navy">{col.label}</span>
+                  </span>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-xs font-black text-slate-600 ring-1 ring-slate-200">{items.length}</span>
+                </header>
+                <p className="mb-2 px-1 text-[11px] text-slate-500">{col.hint}</p>
+                <ul className="flex-1 space-y-2">
+                  {items.map((row) => (
+                    <ProcessCard key={row.id} row={row} onMove={(s) => onUpdate(row, { status: s })} onUpdate={onUpdate} onRemove={onRemove} />
+                  ))}
+                  {items.length === 0 && <li className="rounded-2xl border-2 border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-400">Drop a card here</li>}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProcessCard({ row, onMove, onUpdate, onRemove }: { row: ProcessRow; onMove: (s: ProcessStatus) => void; onUpdate: UpdateFn; onRemove: (row: ProcessRow) => void }) {
+  const status = statusOf(row);
+  const step = PATH.indexOf(status);
+  const prev = step > 0 ? PATH[step - 1] : status === "not_approved" ? "reviewing" : null;
+  const next = step >= 0 && step < PATH.length - 1 ? PATH[step + 1] : null;
+  const [editing, setEditing] = useState(false);
+  const [comment, setComment] = useState(row.admin_notes ?? "");
+  const saveComment = async () => {
+    setEditing(false);
+    if (comment.trim() !== (row.admin_notes ?? "").trim()) await onUpdate(row, { comment });
+  };
+  return (
+    <li
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", row.id);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      className="group cursor-grab rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200 transition hover:shadow-md active:cursor-grabbing"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-black text-navy">{row.full_name}</p>
+          <p className="text-[11px] font-semibold text-slate-400">Applied {appliedLabel(row.tracking.school_applied_date || row.created_at)}</p>
+        </div>
+        <GripVertical className="mt-0.5 h-4 w-4 shrink-0 text-slate-300 group-hover:text-slate-400" />
+      </div>
+
+      {/* Progress along the main path */}
+      <div className="mt-2 flex gap-1" aria-hidden>
+        {PATH.map((s, i) => (
+          <span key={s} className={`h-1.5 flex-1 rounded-full ${status === "not_approved" ? "bg-red-200" : i <= step ? statusMeta(status).dot : "bg-slate-100"}`} />
+        ))}
+      </div>
+
+      <div className="mt-2 space-y-0.5 text-[11px]">
+        <a href={`mailto:${row.email}`} className="flex items-center gap-1 truncate text-brand hover:underline">
+          <Mail className="h-3 w-3 shrink-0" /> {row.email}
+        </a>
+        {row.whatsapp && (
+          <a href={`https://wa.me/${row.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-slate-500 hover:text-brand">
+            <Phone className="h-3 w-3 shrink-0" /> {row.whatsapp}
+          </a>
+        )}
+      </div>
+
+      {editing ? (
+        <textarea
+          autoFocus
+          rows={3}
+          className="field mt-2 min-h-0 px-2 py-1.5 text-xs"
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          onBlur={saveComment}
+          onKeyDown={(e) => e.key === "Escape" && (setComment(row.admin_notes ?? ""), setEditing(false))}
+          placeholder="School, programme, visa notes…"
+        />
+      ) : (
+        <button type="button" onClick={() => setEditing(true)} className="mt-2 block w-full rounded-lg bg-slate-50 px-2 py-1.5 text-left text-[11px] text-slate-600 hover:bg-slate-100">
+          {row.admin_notes ? <span className="line-clamp-3 whitespace-pre-line">{row.admin_notes}</span> : <span className="text-slate-400">+ Add comment</span>}
+        </button>
+      )}
+
+      <div className="mt-2 flex items-center gap-1">
+        {prev && (
+          <button type="button" onClick={() => onMove(prev)} title={`Back to ${statusMeta(prev).label}`} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50">
+            <ArrowLeft className="h-3 w-3" /> Back
+          </button>
+        )}
+        {next && (
+          <button type="button" onClick={() => onMove(next)} className="inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-1 text-[11px] font-bold text-white hover:bg-brand/90">
+            {statusMeta(next).label} <ArrowRight className="h-3 w-3" />
+          </button>
+        )}
+        <select
+          aria-label={`Move ${row.full_name} to`}
+          value=""
+          onChange={(e) => e.target.value && onMove(e.target.value as ProcessStatus)}
+          className="ml-auto max-w-[6.5rem] rounded-full border-0 bg-slate-50 py-1 pl-2 pr-6 text-[11px] font-bold text-slate-500 ring-1 ring-slate-200"
+        >
+          <option value="">Move to…</option>
+          {STATUSES.filter((s) => s.value !== status).map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+        <button type="button" aria-label={`Remove ${row.full_name}`} onClick={() => onRemove(row)} className="rounded-full p-1 text-slate-300 hover:bg-red-50 hover:text-brand-red">
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      <p className="mt-1.5 text-[9px] text-slate-400">Updated {updatedLabel(row.tracking.school_comment_updated_at || row.updated_at)}</p>
+    </li>
   );
 }
