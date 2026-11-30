@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Briefcase, CalendarCheck, ChevronDown, FileCheck2, GraduationCap, Pause, Play, Send, Trash2, UserPlus, UsersRound } from "lucide-react";
+import { Briefcase, Eye, CalendarCheck, ChevronDown, FileCheck2, GraduationCap, Pause, Play, Send, Trash2, UserPlus, UsersRound } from "lucide-react";
 import { functionError, supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { formatSlot } from "../../lib/options";
@@ -181,6 +181,9 @@ export function Agents() {
                       }} disabled={sending === a.email} className="inline-flex items-center gap-1 text-brand hover:underline disabled:opacity-50">
                         <Send className="h-3.5 w-3.5" /> {sending === a.email ? "Sending…" : "Resend invite"}
                       </button>
+                      <Link to={`/agent?as=${encodeURIComponent(a.email)}`} className="inline-flex items-center gap-1 text-navy hover:text-brand">
+                        <Eye className="h-3.5 w-3.5" /> View as agent
+                      </Link>
                       <button onClick={() => toggle(a)} className="inline-flex items-center gap-1 text-slate-500 hover:text-navy">
                         {a.active ? <><Pause className="h-3.5 w-3.5" /> Pause</> : <><Play className="h-3.5 w-3.5" /> Activate</>}
                       </button>

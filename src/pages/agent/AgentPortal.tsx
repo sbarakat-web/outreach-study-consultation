@@ -45,6 +45,10 @@ interface AgentContext {
   students: AgentStudent[] | null;
   reload: () => Promise<void>;
   userId: string;
+  /** Admin viewing an agent's dashboard (/agent?as=email): read-only. */
+  preview: boolean;
+  /** Link helper that keeps ?as= while previewing. */
+  to: (path: string) => string;
 }
 const useAgent = () => useOutletContext<AgentContext>();
 
@@ -103,9 +107,13 @@ function ProgressBar({ done, total }: { done: number; total: number }) {
 // ---------------------------------------------------------------- layout
 
 export function AgentLayout() {
-  const { session, signOut } = useAuth();
+  const { session, signOut, isAdmin } = useAuth();
   const navigate = useNavigate();
-  const email = (session?.user.email ?? "").toLowerCase();
+  const [params] = useSearchParams();
+  const as = isAdmin ? params.get("as")?.trim().toLowerCase() || null : null;
+  const email = as ?? (session?.user.email ?? "").toLowerCase();
+  const preview = !!as;
+  const to = useCallback((path: string) => (as ? `${path}${path.includes("?") ? "&" : "?"}as=${encodeURIComponent(as)}` : path), [as]);
   const [agent, setAgent] = useState<Agent | null>(null);
   const [students, setStudents] = useState<AgentStudent[] | null>(null);
 
@@ -128,9 +136,9 @@ export function AgentLayout() {
 
   const name = agent?.full_name || email.split("@")[0];
   const items: TabItem[] = [
-    { to: "/agent", label: "My students", icon: UsersRound, end: true, badge: students?.length ? <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-bold text-brand">{students.length}</span> : undefined },
-    { to: "/agent/add", label: "Add a student", icon: UserPlus },
-    { to: "/agent/account", label: "My account", icon: Settings },
+    { to: to("/agent"), label: "My students", icon: UsersRound, end: true, badge: students?.length ? <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-bold text-brand">{students.length}</span> : undefined },
+    { to: to("/agent/add"), label: "Add a student", icon: UserPlus },
+    { to: to("/agent/account"), label: "My account", icon: Settings },
   ];
 
   return (
@@ -145,9 +153,20 @@ export function AgentLayout() {
         await signOut();
         navigate("/");
       }}
-      fab={<Fab to="/agent/add" label="Add a student" icon={UserPlus} />}
+      fab={<Fab to={to("/agent/add")} label="Add a student" icon={UserPlus} />}
     >
-      <Outlet context={{ agent, students, reload, userId: session!.user.id } satisfies AgentContext} />
+      {preview && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+          <span>
+            <strong>Preview:</strong> you are seeing {agent?.full_name ?? as}'s agent dashboard exactly as they see it. Read only — adding students and uploads are switched off.
+          </span>
+          <Link to="/admin/agents" className="font-bold underline">
+            Back to Agents
+          </Link>
+        </div>
+      )}
+      {preview && agent === null && students !== null && <Alert>No agent with the email {as}.</Alert>}
+      <Outlet context={{ agent, students, reload, userId: session!.user.id, preview, to } satisfies AgentContext} />
     </AppShell>
   );
 }
@@ -173,7 +192,7 @@ const matches = (s: AgentStudent, f: FilterKey) => {
 };
 
 export function AgentStudents() {
-  const { students, agent } = useAgent();
+  const { students, agent, to } = useAgent();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
 
@@ -192,7 +211,7 @@ export function AgentStudents() {
           <h1 className="text-2xl font-black">My students</h1>
           <p className="text-sm text-slate-500">Everyone you added{agent?.company ? ` for ${agent.company}` : ""}, and where they are now.</p>
         </div>
-        <Link to="/agent/add" className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-brand/90">
+        <Link to={to("/agent/add")} className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-brand/90">
           <UserPlus className="h-4 w-4" /> Add a student
         </Link>
       </div>
@@ -214,7 +233,7 @@ export function AgentStudents() {
             <p className="mx-auto max-w-md text-sm text-slate-500">
               Enter their name, email, nationality and the programme they want. Then upload their documents — we take it from there and you can follow every step here.
             </p>
-            <Link to="/agent/add" className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white">
+            <Link to={to("/agent/add")} className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white">
               <UserPlus className="h-4 w-4" /> Add a student
             </Link>
           </div>
@@ -248,7 +267,7 @@ export function AgentStudents() {
                   const stage = studentStage(s);
                   return (
                     <li key={s.id}>
-                      <Link to={`/agent/students/${s.id}`} className="grid gap-2 rounded-xl px-2 py-3 transition hover:bg-slate-50 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1.3fr)_auto_auto] sm:items-center sm:gap-4">
+                      <Link to={to(`/agent/students/${s.id}`)} className="grid gap-2 rounded-xl px-2 py-3 transition hover:bg-slate-50 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1.3fr)_auto_auto] sm:items-center sm:gap-4">
                         <span className="min-w-0">
                           <span className="block truncate font-bold text-navy">{s.full_name}</span>
                           <span className="block truncate text-xs text-slate-500">
@@ -284,7 +303,7 @@ const ADD_ERRORS: Record<string, string> = {
 };
 
 export function AgentAddStudent() {
-  const { reload } = useAgent();
+  const { reload, preview, to } = useAgent();
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -300,7 +319,7 @@ export function AgentAddStudent() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (saving) return;
+    if (saving || preview) return;
     if (!country) return setError("Please choose the student's nationality.");
     if (!chosen) return setError("Please choose a programme.");
     if (academic && !field) return setError("Please choose the field of study.");
@@ -322,7 +341,7 @@ export function AgentAddStudent() {
       return setError(code ? ADD_ERRORS[code] : error.code === "23505" ? ADD_ERRORS.ALREADY_REGISTERED : error.message);
     }
     await reload();
-    navigate(`/agent/students/${id}?new=1`);
+    navigate(to(`/agent/students/${id}?new=1`));
   };
 
   return (
@@ -390,7 +409,7 @@ export function AgentAddStudent() {
           </Field>
 
           {error && <Alert>{error}</Alert>}
-          <Button type="submit" loading={saving}>
+          <Button type="submit" loading={saving} disabled={preview}>
             <UserPlus className="h-4 w-4" /> Add student and upload documents
           </Button>
         </form>
@@ -411,8 +430,9 @@ function Field({ label, id, children }: { label: string; id: string; children: R
 }
 
 function BackLink() {
+  const { to } = useAgent();
   return (
-    <Link to="/agent" className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-brand">
+    <Link to={to("/agent")} className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-brand">
       <ArrowLeft className="h-4 w-4" /> My students
     </Link>
   );
@@ -423,7 +443,7 @@ function BackLink() {
 export function AgentStudentPage() {
   const { id } = useParams();
   const [params] = useSearchParams();
-  const { students, reload, userId } = useAgent();
+  const { students, reload, userId, preview } = useAgent();
   const [docs, setDocs] = useState<DocumentRow[] | null>(null);
   const s = students?.find((x) => x.id === id);
 
@@ -522,7 +542,7 @@ export function AgentStudentPage() {
           {!docs ? (
             <Spinner />
           ) : (
-            <ul className="space-y-3">
+            <ul className={`space-y-3 ${preview ? "pointer-events-none" : ""}`} aria-disabled={preview}>
               {types.map((type) => (
                 <DocumentSlot key={type.key} type={type} files={docs.filter((d) => d.doc_type === type.key)} c={s} userId={userId} onChange={onChange} />
               ))}

@@ -13,7 +13,9 @@ export function RequireAuth({ admin, agent, candidate, children }: { admin?: boo
   if (loading) return <Spinner />;
   if (!session) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
   if (admin && !isAdmin) return <Navigate to={home} replace />;
-  if (agent && !isAgent) return <Navigate to={home} replace />;
+  // Admins may open an agent's dashboard read-only with /agent?as=email.
+  const isAgentPreview = agent && isAdmin && new URLSearchParams(location.search).has("as");
+  if (agent && !isAgent && !isAgentPreview) return <Navigate to={home} replace />;
   if (candidate && isAdmin && !isAdminPreview) return <Navigate to="/admin" replace />;
   if (candidate && isPresenter && !isAdminPreview) return <Navigate to="/onlinesessions?present=1" replace />;
   if (candidate && isAgent && !isAdminPreview) return <Navigate to="/agent" replace />;
