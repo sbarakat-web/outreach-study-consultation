@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Briefcase, CalendarCheck, ChevronDown, FileCheck2, GraduationCap, Pause, Play, Send, Trash2, UserPlus, UsersRound } from "lucide-react";
-import { supabase } from "../../lib/supabase";
+import { functionError, supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { formatSlot } from "../../lib/options";
 import { COUNTRIES } from "../../lib/countries";
@@ -58,7 +58,7 @@ export function Agents() {
     setSending(to);
     const { data, error } = await supabase.functions.invoke("staff-welcome", { body: { email: to, role: "agent" } });
     setSending("");
-    return error || data?.error ? (data?.error ?? error?.message ?? "The welcome email could not be sent") : null;
+    return functionError(error, data);
   };
 
   const add = async (e: FormEvent) => {

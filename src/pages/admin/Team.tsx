@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Send, Trash2 } from "lucide-react";
-import { supabase } from "../../lib/supabase";
+import { functionError, supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { Alert, Button, Card, Spinner } from "../../components/ui";
 
@@ -54,7 +54,7 @@ function RoleList({
     setSending(to);
     const { data, error } = await supabase.functions.invoke("staff-welcome", { body: { email: to, role } });
     setSending("");
-    return error || data?.error ? (data?.error ?? error?.message ?? "The welcome email could not be sent") : null;
+    return functionError(error, data);
   };
 
   const load = useCallback(async () => {
