@@ -57,8 +57,18 @@ export function Agents() {
   const welcome = async (to: string) => {
     setSending(to);
     const { data, error } = await supabase.functions.invoke("staff-welcome", { body: { email: to, role: "agent" } });
+    const failed = await functionError(error, data);
+    if (!failed) {
+      setSending("");
+      return null;
+    }
+    // Backup: the standard sign-in email (link + 6-digit code) that opens their agent dashboard.
+    const backup = await supabase.auth.signInWithOtp({
+      email: to,
+      options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/agent` },
+    });
     setSending("");
-    return functionError(error, data);
+    return backup.error ? `${failed} — and the sign-in email failed too: ${backup.error.message}` : null;
   };
 
   const add = async (e: FormEvent) => {
