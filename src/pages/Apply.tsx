@@ -198,6 +198,7 @@ export function Apply() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setPhoneTouched(true);
     if (countryIneligible) return setError(t("apply.errCountryIneligible"));
     if (!d.course) return setError(t("apply.errProgramme"));
@@ -225,6 +226,11 @@ export function Apply() {
     setSubmitting(false);
     if (error) {
       if (error.message.includes("INELIGIBLE_COUNTRY")) return setError(t("apply.errCountryIneligible"));
+      // Already applied with this email (one lead per email): carry on to sign-in, nothing new is created.
+      if (error.code === "23505") {
+        if (session) return navigate("/dashboard");
+        return go("done");
+      }
       return setError(error.message.includes("INVALID_INPUT") ? t("apply.errNameEmail") : error.message);
     }
 

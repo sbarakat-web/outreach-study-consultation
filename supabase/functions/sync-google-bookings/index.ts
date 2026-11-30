@@ -215,8 +215,12 @@ Deno.serve(async (req) => {
         })
         .select("*")
         .single();
-      if (error || !created) continue;
-      c = created;
+      if (error || !created) {
+        // Created a moment ago by another path (one lead per email): use that lead.
+        const { data: again } = await db.from("consultations").select("*").eq("email", booker.email).order("created_at").limit(20);
+        c = (again ?? []).find((row: Event) => row.tracking?.source !== "school_visa_process") ?? null;
+        if (!c) continue;
+      } else c = created;
     }
 
     const moved = !!known && !sameTime && known.status !== "cancelled";

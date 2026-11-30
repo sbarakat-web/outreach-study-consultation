@@ -1,5 +1,6 @@
 -- One lead per email: applying again with an email we already have updates that lead instead of creating a
 -- duplicate (which also sent a second "New lead" alert). A "No longer interested" lead becomes New again.
+-- School / Visa Process records (tracking.source = 'school_visa_process') are separate on purpose and never matched.
 create or replace function public.book_consultation(
   p_full_name text,
   p_email text,
@@ -33,7 +34,9 @@ begin
   end if;
 
   -- Already applied: refresh the existing lead and return it.
-  select id into v_id from public.consultations where email = lower(trim(p_email)) order by created_at limit 1;
+  select id into v_id from public.consultations
+  where email = lower(trim(p_email)) and coalesce(tracking->>'source', '') <> 'school_visa_process'
+  order by created_at limit 1;
   if v_id is not null then
     update public.consultations set
       full_name = trim(p_full_name),
