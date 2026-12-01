@@ -135,7 +135,7 @@ export function CompleteDialog({
             <span>
               <span className="block font-black">Interviewed</span>
               <span className="text-sm text-white/85">
-                {hasProgramme ? "Move to document upload and email the presentation PDF" : "Move to document upload; programme can be selected later"}
+                {hasProgramme ? "Move to document upload and email their study summary" : "Move to document upload; programme can be selected later"}
               </span>
             </span>
           </button>
@@ -184,8 +184,8 @@ export function CompleteDialog({
                 <AlertDialog.Title className="text-lg font-black text-[#092553]">Move {name} to Interviewed?</AlertDialog.Title>
                 <AlertDialog.Description className="text-sm text-slate-600">
                   {hasProgramme
-                    ? "They move to document upload, and we email them their personalised presentation PDF with a dashboard link."
-                    : "They move to document upload. No PDF is sent because no programme is selected — you can choose one later."}
+                    ? "They move to document upload, and we email them their study summary with a dashboard link."
+                    : "They move to document upload. No email is sent because no programme is selected — you can choose one later."}
                 </AlertDialog.Description>
                 <div className="flex justify-end gap-2">
                   <AlertDialog.Cancel className="rounded-full px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100">Cancel</AlertDialog.Cancel>

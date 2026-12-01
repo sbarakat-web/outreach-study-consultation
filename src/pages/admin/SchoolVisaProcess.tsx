@@ -28,10 +28,18 @@ interface ProcessRow {
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
-const statusOf = (row: ProcessRow) => (row.tracking.school_status || "reviewing") as ProcessStatus;
+const statusOf = (row: ProcessRow) => {
+  const v = row.tracking?.school_status;
+  return (STATUSES.some((s) => s.value === v) ? v : "reviewing") as ProcessStatus;
+};
 const statusMeta = (status: ProcessStatus) => STATUSES.find((s) => s.value === status) ?? STATUSES[0];
-const updatedLabel = (iso: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(",", "");
-const appliedLabel = (value: string) => {
+// Never throw on an unexpected value: one bad record must not blank the whole page.
+const updatedLabel = (iso: unknown) => {
+  const d = new Date(String(iso ?? ""));
+  return isNaN(d.getTime()) ? "—" : new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "short" }).format(d).replace(",", "");
+};
+const appliedLabel = (raw: unknown) => {
+  const value = String(raw ?? "");
   const [year, month, day] = value.slice(0, 10).split("-");
   return year && month && day ? `${day}/${month}/${year}` : value;
 };
@@ -60,7 +68,11 @@ export function SchoolVisaProcess() {
   const load = useCallback(async () => {
     const { data, error } = await supabase.from("consultations").select("id, full_name, email, whatsapp, admin_notes, tracking, created_at, updated_at").order("created_at", { ascending: false }).limit(5000);
     if (error) setError(error.message);
-    setRows(((data as ProcessRow[]) ?? []).filter((row) => row.tracking?.source === SOURCE));
+    setRows(
+      ((data as ProcessRow[]) ?? [])
+        .filter((row) => row.tracking?.source === SOURCE)
+        .map((row) => ({ ...row, full_name: row.full_name ?? "", email: row.email ?? "", tracking: row.tracking ?? {} })),
+    );
   }, []);
 
   useEffect(() => {
@@ -75,7 +87,7 @@ export function SchoolVisaProcess() {
     if (fields.status) changes.tracking = { ...row.tracking, school_status: fields.status };
     if (fields.comment !== undefined) {
       changes.admin_notes = fields.comment.trim() || null;
-      changes.tracking = { ...row.tracking, school_comment_updated_at: new Date().toISOString() };
+      changes.tracking = { ...((changes.tracking as Record<string, string>) ?? row.tracking), school_comment_updated_at: new Date().toISOString() };
     }
     if (fields.phone !== undefined) changes.whatsapp = fields.phone.trim() || null;
     const { error } = await supabase.from("consultations").update(changes).eq("id", row.id);

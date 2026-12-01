@@ -21,7 +21,6 @@ import { documentTypesFor } from "../../lib/options";
 import { notifyCandidate } from "../admin/calls";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { CompleteDialog, type Outcome, type OutcomeEmail } from "./CompleteDialog";
-import { buildPresentationPdf, pdfBase64, presentationFilename } from "./pdf";
 
 const HIDDEN_ACTION = "hidden_from_presenter_queue";
 const LOCAL_HIDDEN = "presenter_hidden_ids";
@@ -320,19 +319,13 @@ export function OnlineSessions() {
 
         if (outcome === "interviewed" && selectedProgramme) {
           try {
-            const doc = buildPresentationPdf(
-              { name: c.full_name, email: c.email },
-              selectedProgramme,
-              PROGRAMMES.filter((p) => liked.has(p.id)),
-            );
+            // No PDF is sent to candidates from the online session (summary email only).
             const { data } = await supabase.functions.invoke("send-interview-recap", {
               body: {
                 applicationId: c.id,
                 programme: selectedProgramme.course,
                 school: selectedProgramme.school,
                 englishRequirement: selectedProgramme.english ?? "Confirm with school",
-                presentationPdfBase64: pdfBase64(doc),
-                presentationPdfFilename: presentationFilename(c.full_name),
               },
             });
             if (data?.ok) toast.success(`Email sent to ${c.full_name}`);

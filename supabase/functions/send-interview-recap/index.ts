@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
         html: layout(
           eyebrow("Your study path") +
             title(`Hi ${escape(first)}, thank you for your session!`) +
-            para("Here is a summary of your study path. Your personalised presentation is attached as a PDF.", true) +
+            para(`Here is a summary of your study path.${typeof presentationPdfBase64 === "string" && presentationPdfBase64 ? " Your personalised presentation is attached as a PDF." : ""}`, true) +
             facts([
               ["Programme", programme],
               ["School", school],

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { PageErrorBoundary } from "../../components/PageErrorBoundary";
 import { AlertTriangle, Briefcase, GraduationCap, BarChart3, Bell, CalendarCheck, CalendarDays, CalendarX2, Clock, FileCheck2, Mail, Presentation, School, Settings, UserRoundX, Users, UsersRound } from "lucide-react";
 import type { TabItem } from "../../components/TabBar";
 import { AppShell, Fab } from "../../components/dash";
@@ -20,6 +21,7 @@ const tabs: TabItem[] = [
 export function AdminLayout() {
   const { session, isAdmin, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const email = (session?.user.email ?? "").toLowerCase();
   const [profile, setProfile] = useState<{ display_name: string | null; photo_url: string | null } | null>(null);
   const [toConfirm, setToConfirm] = useState(0);
@@ -120,7 +122,9 @@ export function AdminLayout() {
       }}
       fab={<Fab to="/admin/awaiting-confirmation" label={`${toConfirm} calls awaiting confirmation`} icon={Bell} badge={toConfirm} />}
     >
-      <Outlet />
+      <PageErrorBoundary resetKey={location.pathname}>
+        <Outlet />
+      </PageErrorBoundary>
     </AppShell>
   );
 }
