@@ -536,10 +536,10 @@ export function OnlineSessions() {
                     </span>
                   </div>
                 )}
-                <h1 id="chapter-title" className="mt-3 text-3xl font-black leading-tight text-[#092553] sm:text-4xl lg:text-5xl">
+                <h1 id="chapter-title" className="mt-2 text-2xl font-black leading-tight text-[#092553] sm:text-3xl">
                   {CHAPTERS[chapter].title}
                 </h1>
-                <p className="mt-2 text-base leading-7 text-slate-600">{CHAPTERS[chapter].subtitle}</p>
+                <p className="mt-1 text-sm leading-6 text-slate-600">{CHAPTERS[chapter].subtitle}</p>
 
                 <div role="tablist" aria-label="Chapters" className="mobile-scroll mt-4 flex snap-x gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1.5 sm:mt-5">
                   {CHAPTERS.map((c, i) => {

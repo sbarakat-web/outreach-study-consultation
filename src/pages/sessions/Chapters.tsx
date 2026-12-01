@@ -69,7 +69,7 @@ function useCardMotion() {
 export function IntroChapter({ welcomeName }: { welcomeName?: string }) {
   return (
     <div className="grid overflow-hidden rounded-3xl border border-sky-100 bg-white shadow-sm md:grid-cols-2">
-      <div className="relative min-h-[320px] overflow-hidden bg-[#020617] md:min-h-[540px]">
+      <div className="relative min-h-[240px] overflow-hidden bg-[#020617] md:min-h-[380px]">
         <SmartImage
           src={IMAGES.intro}
           alt="Outreach adviser meeting representatives from English Path and GBS Malta"
@@ -86,8 +86,8 @@ export function IntroChapter({ welcomeName }: { welcomeName?: string }) {
           Outreach × education partners in Malta
         </p>
       </div>
-      <div className="space-y-4 p-6 sm:p-8">
-        <img src="/logo.png" alt="Outreach — Study in Malta" className="w-full max-w-[280px]" />
+      <div className="flex flex-col justify-center space-y-3 p-6 sm:p-8">
+        <img src="/logo.png" alt="Outreach — Study in Malta" className="w-full max-w-[200px]" />
         {welcomeName && (
           <div className="rounded-2xl bg-violet-50 px-4 py-3 text-[#5424c7] ring-1 ring-violet-100">
             <p className="text-xs font-bold">Your personal Malta session</p>
@@ -95,25 +95,10 @@ export function IntroChapter({ welcomeName }: { welcomeName?: string }) {
           </div>
         )}
         <Eyebrow>Outreach Recruitment Agency</Eyebrow>
-        <h3 className="text-3xl font-black leading-tight text-[#092553] sm:text-4xl">Let’s build your Malta study plan</h3>
-        <p className="text-base font-semibold leading-relaxed text-[#5424c7]">
-          Compare programmes, understand fees and requirements, review the visa journey and identify your next best step.
-        </p>
-        <p className="border-t border-slate-200 pt-4 text-base leading-7 text-slate-600">
+        <h3 className="text-2xl font-black leading-tight text-[#092553] sm:text-3xl">Let’s build your Malta study plan</h3>
+        <p className="border-t border-slate-200 pt-3 text-sm leading-6 text-slate-600">
           {BRAND} makes every stage clear and personal—from your first course conversation through applications, documents and preparation for Malta.
         </p>
-        <div className="space-y-2 border-t border-slate-200 pt-4">
-          {[
-            { icon: ShieldCheck, text: "Accredited education partners" },
-            { icon: MessageCircle, text: "Personal application guidance" },
-            { icon: ArrowRightCircle, text: "Support from course selection to arrival" },
-          ].map((item) => (
-            <p key={item.text} className="flex items-center gap-3 rounded-xl bg-sky-50 px-3 py-2.5 text-sm font-bold text-[#092553]">
-              <item.icon className="h-4 w-4 shrink-0 text-[#078bc7]" aria-hidden="true" />
-              {item.text}
-            </p>
-          ))}
-        </div>
       </div>
     </div>
   );
