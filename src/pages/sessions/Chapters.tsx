@@ -206,6 +206,14 @@ export function ProgrammesChapter({
   const programmes = PROGRAMMES.filter((p) => p.area === area);
   const selected = PROGRAMMES.find((p) => p.id === selectedId && p.area === area);
 
+  // Scroll down to the details only when a programme row is clicked, not when switching study area
+  // (the page stays at the top, showing the area tabs and tables).
+  const [scrollSignal, setScrollSignal] = useState(0);
+  const pickProgramme = (id: string) => {
+    setSelectedId(id);
+    setScrollSignal((n) => n + 1);
+  };
+
   const chooseArea = (key: string) => {
     setArea(key);
     const first = PROGRAMMES.find((p) => p.area === key);
@@ -259,7 +267,7 @@ export function ProgrammesChapter({
                 bestMatchId={bestMatchId}
                 liked={liked}
                 onToggleLike={onToggleLike}
-                onSelect={setSelectedId}
+                onSelect={pickProgramme}
                 notes={SCHOLARSHIPS[area]?.[level] ?? []}
               />
             );
@@ -268,7 +276,7 @@ export function ProgrammesChapter({
             Fees and scholarships are based on the supplied documents and should be reconfirmed before enrolment. Select a row to use that programme
             for the candidate session.
           </Note>
-          <ProgrammeDetails programme={selected} />
+          <ProgrammeDetails programme={selected} scrollSignal={scrollSignal} />
         </>
       )}
     </div>
@@ -381,12 +389,13 @@ function LevelTable({
   );
 }
 
-export function ProgrammeDetails({ programme }: { programme?: Programme }) {
+export function ProgrammeDetails({ programme, scrollSignal = 0 }: { programme?: Programme; scrollSignal?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   useEffect(() => {
-    if (programme) ref.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
-  }, [programme, reduce]);
+    if (scrollSignal > 0) ref.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollSignal]);
 
   return (
     <AnimatePresence initial={false} mode="wait">
@@ -508,7 +517,6 @@ function ChecklistCard({ card, index, number }: { card: InfoCard; index: number;
         <card.icon className="h-5 w-5" />
       </span>
       <h4 className="mt-3 font-black text-[#092553]">{card.title}</h4>
-      <p className="mt-1 text-sm text-slate-600">{card.text}</p>
       {card.points && (
         <ul className="mt-3 space-y-1.5 border-t border-slate-100 pt-3">
           {card.points.map((pt) => (

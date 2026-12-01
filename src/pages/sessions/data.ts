@@ -211,11 +211,11 @@ export const OTHER_INFO: { title: string; description: string; cards: InfoCard[]
       {
         icon: Plane,
         title: "Post Visa Extension",
-        text: "After successful course completion, if suitable employment has not yet been found, the visa can be extended for an additional nine months to look for work.",
+        text: "After successful course completion, if suitable work has not been found, the visa can be extended for another 9 months.",
         points: [
           "Available after successful course completion",
           "For graduates who have not yet found suitable employment",
-          "Additional period: nine months",
+          "Additional period: 9 months",
           "Time to find a job in Malta and apply for a work permit",
         ],
       },
