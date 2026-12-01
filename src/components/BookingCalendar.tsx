@@ -23,12 +23,26 @@ const longDate = (iso: string) => formatSlot(iso, { weekday: "long", month: "lon
  * Candidate picks a free call time (the adviser's Google Calendar, same slots as the booking page). It is held as
  * "Awaiting confirmation"; the team confirms it and the candidate gets the Google Meet link by email.
  */
-export function BookingCalendar({ c, onRequested }: { c: Consultation; onRequested: () => void }) {
+export function BookingCalendar({
+  c,
+  onRequested,
+  book,
+  onCancel,
+  subtitle,
+}: {
+  c: Consultation;
+  onRequested: () => void;
+  /** Book on someone's behalf (partner agents): returns an error message, or null when booked. Always shows the calendar. */
+  book?: (iso: string) => Promise<string | null>;
+  /** With `book`: shows "Keep my time" to close the calendar. */
+  onCancel?: () => void;
+  subtitle?: string;
+}) {
   const { t } = useI18n();
   const stage = callStage(c);
   // A cancelled call may still have call_reviewed_at from its earlier workflow. Treat it as a fresh booking choice.
-  const cancelled = !!c.tracking?.appointment_cancelled_at && c.call_status === "none";
-  const [editing, setEditing] = useState(stage === "none" || cancelled);
+  const cancelled = !book && !!c.tracking?.appointment_cancelled_at && c.call_status === "none";
+  const [editing, setEditing] = useState(!!book || stage === "none" || cancelled);
   // Only offer free times: other candidates' confirmed calls and the adviser's Google busy times.
   const { times } = useFreeTimes();
   const [month, setMonth] = useState(() => monthStart(times[0] ?? new Date()));
@@ -68,6 +82,14 @@ export function BookingCalendar({ c, onRequested }: { c: Consultation; onRequest
     if (!picked) return setError(t("cal.errPick"));
     setError("");
     setSaving(true);
+    if (book) {
+      const failed = await book(picked.toISOString());
+      setSaving(false);
+      if (failed) return setError(failed);
+      setPicked(null);
+      onRequested();
+      return;
+    }
     const { data, error } = await supabase.functions.invoke("book-call", { body: { consultationId: c.id, at: picked.toISOString() } });
     setSaving(false);
     const code = data?.error ?? (error ? "failed" : null);
@@ -82,7 +104,7 @@ export function BookingCalendar({ c, onRequested }: { c: Consultation; onRequest
     onRequested();
   };
 
-  if (!editing && stage !== "none") {
+  if (!book && !editing && stage !== "none") {
     return <CallStatus c={c} stage={stage} onChange={() => setEditing(true)} onReload={onRequested} />;
   }
 
@@ -109,7 +131,7 @@ export function BookingCalendar({ c, onRequested }: { c: Consultation; onRequest
           <span className="text-xs text-slate-500">{t("cal.tz", { tz })}</span>
         </div>
         <p className="mt-1 text-sm text-slate-500">
-          {t("cal.sub")}
+          {subtitle ?? t("cal.sub")}
         </p>
       </div>
 
@@ -223,8 +245,8 @@ export function BookingCalendar({ c, onRequested }: { c: Consultation; onRequest
         </p>
         {error && <Alert>{error}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
-          {stage !== "none" && !cancelled && (
-            <Button variant="ghost" onClick={() => setEditing(false)}>
+          {(book ? !!onCancel : stage !== "none" && !cancelled) && (
+            <Button variant="ghost" onClick={() => (onCancel ? onCancel() : setEditing(false))}>
               {t("cal.keep")}
             </Button>
           )}

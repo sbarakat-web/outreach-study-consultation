@@ -26,8 +26,7 @@ import { AppShell, Fab, StatStrip } from "../../components/dash";
 import { AccountSettings } from "../Settings";
 import { DocumentSlot, requiredProgress } from "../Dashboard";
 import { ONLINE_ENGLISH_COURSE } from "../sessions/data";
-import { SlotGrid } from "../../components/SlotGrid";
-import { useFreeTimes } from "../../lib/freeTimes";
+import { BookingCalendar } from "../../components/BookingCalendar";
 
 // ---------------------------------------------------------------- booking the free call
 
@@ -49,90 +48,51 @@ const myZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const at = (iso: string, timeZone?: string) =>
   new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone }).format(new Date(iso));
 
-/** Free call times (same as candidates see), shown in the agent's own time zone, with the Malta time of the pick. */
-function CallTimePicker({ value, onChange }: { value: string; onChange: (iso: string) => void }) {
-  const { times, loading } = useFreeTimes(2);
-  if (loading) return <p className="text-sm text-slate-500">Loading free times…</p>;
-  if (!times.length) return <p className="text-sm text-slate-500">No free times in the next weeks — Outreach will contact the student to agree a time.</p>;
-  return (
-    <div className="space-y-2">
-      <p className="text-xs text-slate-500">Times in your time zone ({myZone()}) · 20-minute call on Google Meet</p>
-      <SlotGrid times={times} value={value} onChange={onChange} />
-      {value && (
-        <p className="rounded-lg bg-brand/5 px-3 py-2 text-sm text-navy">
-          <CalendarCheck className="me-1.5 inline h-4 w-4 text-brand" />
-          <strong>{at(value)}</strong>
-          {myZone() !== "Europe/Malta" && <span className="text-slate-500"> · Malta: {at(value, "Europe/Malta")}</span>}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /** Call card on the student page: book, see the status, or change the time. */
 function StudentCall({ s, preview, onBooked }: { s: AgentStudent; preview: boolean; onBooked: () => void }) {
   const booked = (s.call_status === "requested" || s.call_status === "confirmed") && !!s.preferred_call_at && !s.call_declined_at;
   const [editing, setEditing] = useState(!booked);
-  const [value, setValue] = useState("");
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
   useEffect(() => setEditing(!booked), [booked]);
 
   if (s.status === "interviewed") return null;
   const changeable = !booked || s.call_status !== "confirmed" || new Date(s.preferred_call_at!).getTime() > Date.now() + 12 * 3_600_000;
 
-  const save = async () => {
-    if (!value) return setError("Please choose a time.");
-    setError("");
-    setSaving(true);
-    const e = await bookCall(s.id, value);
-    setSaving(false);
-    if (e) return setError(e);
-    setValue("");
-    onBooked();
-  };
+  // Not booked yet (or changing): the same calendar candidates use, with Google Calendar free times.
+  if (!booked || editing)
+    return (
+      <div id="book-call" className={preview ? "pointer-events-none opacity-70" : ""}>
+        <BookingCalendar
+          c={s}
+          book={(iso) => bookCall(s.id, iso)}
+          onRequested={() => {
+            setEditing(false);
+            onBooked();
+          }}
+          onCancel={booked ? () => setEditing(false) : undefined}
+          subtitle="Pick a free time for your student — we'll confirm it shortly and email them their Google Meet link."
+        />
+      </div>
+    );
 
   return (
     <Card>
-      <div className="space-y-4 px-5 py-6 sm:px-7">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-black">
-            <CalendarCheck className="h-5 w-5 text-brand" /> Free call with Outreach
-          </h2>
-          <p className="text-sm text-slate-500">Choose the date and time for the student's 20-minute consultation, like they would when booking themselves.</p>
+      <div className="space-y-3 px-5 py-6 sm:px-7">
+        <h2 className="flex items-center gap-2 text-lg font-black">
+          <CalendarCheck className="h-5 w-5 text-brand" /> Free call with Outreach
+        </h2>
+        <div className={`rounded-xl px-4 py-3 ring-1 ${s.call_status === "confirmed" ? "bg-emerald-50 ring-emerald-200" : "bg-amber-50 ring-amber-200"}`}>
+          <p className="font-black text-navy">{at(s.preferred_call_at!)}</p>
+          {myZone() !== "Europe/Malta" && <p className="text-xs text-slate-500">Malta: {at(s.preferred_call_at!, "Europe/Malta")}</p>}
+          <p className={`mt-1 text-sm font-bold ${s.call_status === "confirmed" ? "text-emerald-700" : "text-amber-800"}`}>
+            {s.call_status === "confirmed"
+              ? "✓ Confirmed — the student received the Google Meet link by email."
+              : "Awaiting confirmation — Outreach confirms it and emails the student the Google Meet link."}
+          </p>
         </div>
-        {booked && !editing ? (
-          <div className="space-y-3">
-            <div className={`rounded-xl px-4 py-3 ring-1 ${s.call_status === "confirmed" ? "bg-emerald-50 ring-emerald-200" : "bg-amber-50 ring-amber-200"}`}>
-              <p className="font-black text-navy">{at(s.preferred_call_at!)}</p>
-              {myZone() !== "Europe/Malta" && <p className="text-xs text-slate-500">Malta: {at(s.preferred_call_at!, "Europe/Malta")}</p>}
-              <p className={`mt-1 text-sm font-bold ${s.call_status === "confirmed" ? "text-emerald-700" : "text-amber-800"}`}>
-                {s.call_status === "confirmed"
-                  ? "✓ Confirmed — the student received the Google Meet link by email."
-                  : "Awaiting confirmation — Outreach confirms it and emails the student the Google Meet link."}
-              </p>
-            </div>
-            {changeable && !preview && (
-              <button onClick={() => setEditing(true)} className="text-sm font-bold text-brand hover:underline">
-                Change the time
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className={`space-y-3 ${preview ? "pointer-events-none opacity-70" : ""}`}>
-            <CallTimePicker value={value} onChange={setValue} />
-            {error && <Alert>{error}</Alert>}
-            <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={save} loading={saving} disabled={!value || preview}>
-                <CalendarCheck className="h-4 w-4" /> {booked ? "Change to this time" : "Book this time"}
-              </Button>
-              {booked && (
-                <button onClick={() => setEditing(false)} className="text-sm font-bold text-slate-500 hover:text-navy">
-                  Cancel
-                </button>
-              )}
-            </div>
-          </div>
+        {changeable && !preview && (
+          <button onClick={() => setEditing(true)} className="text-sm font-bold text-brand hover:underline">
+            Change the time
+          </button>
         )}
       </div>
     </Card>
@@ -198,7 +158,9 @@ export function studentStage(c: Pick<Consultation, "status" | "call_status" | "p
   if (c.status === "interviewed") return { label: "Interviewed", tone: "bg-emerald-50 text-emerald-700" };
   if (c.call_status === "confirmed" && c.preferred_call_at)
     return { label: `Call ${formatSlot(c.preferred_call_at, { weekday: "short", month: "short" })}`, tone: "bg-brand/10 text-brand" };
-  return { label: "Added · we'll contact them", tone: "bg-amber-50 text-amber-800" };
+  if (c.call_status === "requested" && c.preferred_call_at)
+    return { label: `Awaiting confirmation · ${formatSlot(c.preferred_call_at, { weekday: "short", month: "short" })}`, tone: "bg-amber-50 text-amber-800" };
+  return { label: "Choose call time", tone: "bg-red-50 text-brand-red" };
 }
 
 export const docProgress = (s: AgentStudent) => requiredProgress(s, s.documents as DocumentRow[]);
@@ -424,7 +386,6 @@ export function AgentAddStudent() {
   const [type, setType] = useState<(typeof PROGRAMME_TYPES)[number]["value"] | "">("");
   const [field, setField] = useState("");
   const [note, setNote] = useState("");
-  const [callAt, setCallAt] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const chosen = PROGRAMME_TYPES.find((p) => p.value === type);
@@ -453,11 +414,10 @@ export function AgentAddStudent() {
       const code = Object.keys(ADD_ERRORS).find((k) => error.message.includes(k));
       return setError(code ? ADD_ERRORS[code] : error.code === "23505" ? ADD_ERRORS.ALREADY_REGISTERED : error.message);
     }
-    // The student is saved; book the call too when a time was chosen.
-    const callError = callAt ? await bookCall(id as string, callAt) : null;
     setSaving(false);
     await reload();
-    navigate(to(`/agent/students/${id}?new=1${callAt ? (callError ? "&call=failed" : "&call=1") : ""}`));
+    // Next step straight away: choose the call time (then documents).
+    navigate(to(`/agent/students/${id}?new=1`));
   };
 
   return (
@@ -467,7 +427,7 @@ export function AgentAddStudent() {
         <form onSubmit={submit} className="space-y-5 px-5 py-6 sm:px-7">
           <div>
             <h1 className="text-2xl font-black">Add a student</h1>
-            <p className="text-sm text-slate-500">Next you can upload their documents. You can follow their progress in My students.</p>
+            <p className="text-sm text-slate-500">Step 1 of 3 · Next you choose the time of their free call, then upload their documents.</p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -524,22 +484,9 @@ export function AgentAddStudent() {
             <textarea id="s-note" rows={3} className="field" value={note} onChange={(e) => setNote(e.target.value)} placeholder="English level, preferred start date, anything we should know…" />
           </Field>
 
-          <div className="space-y-2 rounded-2xl border-2 border-brand/15 p-4">
-            <p className="flex items-center gap-2 font-black">
-              <CalendarCheck className="h-5 w-5 text-brand" /> Free call with Outreach
-            </p>
-            <p className="text-sm text-slate-500">Choose the date and time for the student's free 20-minute call. You can also do this later.</p>
-            <CallTimePicker value={callAt} onChange={setCallAt} />
-            {callAt && (
-              <button type="button" onClick={() => setCallAt("")} className="text-xs font-bold text-slate-500 hover:text-navy">
-                Book later instead
-              </button>
-            )}
-          </div>
-
           {error && <Alert>{error}</Alert>}
           <Button type="submit" loading={saving} disabled={preview}>
-            <UserPlus className="h-4 w-4" /> {callAt ? "Add student, book the call and upload documents" : "Add student and upload documents"}
+            <UserPlus className="h-4 w-4" /> Add student and choose the call time
           </Button>
         </form>
       </Card>
@@ -617,14 +564,9 @@ export function AgentStudentPage() {
       <BackLink />
       {params.has("new") && (
         <Alert tone="success">
-          {s.full_name} was added.{" "}
-          {params.get("call") === "1"
-            ? "Their call time is booked and awaiting confirmation from Outreach."
-            : "Choose a time for their free call below."}{" "}
-          Then upload their documents — the required ones first.
+          ✓ {s.full_name} was added. <strong>Step 2 of 3:</strong> choose the date and time of their free call below. <strong>Step 3:</strong> upload their documents.
         </Alert>
       )}
-      {params.get("call") === "failed" && <Alert>The student was added, but the call time couldn't be booked. Please choose another time below.</Alert>}
 
       <Card>
         <div className="space-y-4 px-5 py-6 sm:px-7">
