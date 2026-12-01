@@ -223,23 +223,12 @@ export const OTHER_INFO: { title: string; description: string; cards: InfoCard[]
   },
   {
     title: "Payments and financial benefits",
-    description: "Payment options, tax credits and refund conditions",
+    description: "Tax credits and refund conditions",
     cards: [
-      {
-        icon: CreditCard,
-        title: "Flexible Payment Plan",
-        text: "Tuition fees may be paid according to a payment plan agreed directly with the school.",
-        points: [
-          "Available plans depend on the institution and programme",
-          "Review the instalment amounts and deadlines before accepting",
-          "Follow the schedule in the official school documentation",
-          "Keep proof of every payment",
-        ],
-      },
       {
         icon: Award,
         title: "Get Qualified Scheme",
-        text: "Recover up to 70% of your tuition fees through tax credits after successful course completion and two years of employment in Malta.",
+        text: "After successful course completion and two years of employment in Malta, students may be eligible to recover up to 70% of their tuition fees through tax credits.",
         points: [
           "Up to 70% of tuition fees recovered",
           "Condition 1: successful course completion",
@@ -250,12 +239,11 @@ export const OTHER_INFO: { title: string; description: string; cards: InfoCard[]
       {
         icon: WalletCards,
         title: "Refund Policy",
-        text: "If the visa is granted, no refunds will be issued under any circumstances. A refund is only possible if the visa is declined.",
+        text: "Processing fees of up to €350 apply to any refund.",
         points: [
-          "Visa granted: no refunds under any circumstances",
-          "Visa declined: full tuition-fee refund",
-          "Submit the refund request form together with the visa-decline letter",
-          "Refund amount stated in the policy: €7,500",
+          "Processing fees: up to €350 on any refund",
+          "Visa refusal: submit the refund request form together with your visa refusal letter",
+          "Refund amount: the tuition fees paid, minus processing fees of up to €350",
         ],
       },
     ],

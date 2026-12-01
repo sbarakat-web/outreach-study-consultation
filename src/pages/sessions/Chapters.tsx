@@ -654,7 +654,7 @@ const OTHER_INFO_TABS = [
   },
   {
     title: "Payments and refunds",
-    summary: "Check payment schedules, possible tax credits and the conditions attached to refund requests.",
+    summary: "Check possible tax credits and the conditions attached to refund requests.",
     cards: OTHER_INFO[1].cards,
   },
   {
