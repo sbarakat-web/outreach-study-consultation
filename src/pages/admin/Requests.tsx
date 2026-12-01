@@ -381,7 +381,7 @@ export function Requests({ mode = "all" }: { mode?: keyof typeof PAGE_TITLE }) {
                   <th className="px-5 py-3 font-bold">Candidate</th>
                   <th className="hidden px-3 py-3 font-bold md:table-cell">Course</th>
                   <th className="hidden px-3 py-3 font-bold sm:table-cell">Call</th>
-                  <th className="w-36 px-3 py-3 font-bold">Status</th>
+                  <th className="w-28 px-2 py-3 font-bold">Status</th>
                   <th className="hidden w-[38%] min-w-[18rem] px-3 py-3 font-bold md:table-cell">Comments</th>
                   {canDelete && <th className="w-12" aria-label="Delete" />}
                 </tr>
@@ -431,10 +431,10 @@ export function Requests({ mode = "all" }: { mode?: keyof typeof PAGE_TITLE }) {
                         </div>
                       )}
                     </td>
-                    <td className="w-36 px-3 py-3">
+                    <td className="w-28 px-2 py-3">
                       <StatusCell c={c} onSaved={load} onNeedsReason={() => setOpenId(c.id)} />
                       {c.status === "not_interested" && c.not_interested_reason && (
-                        <div className="mt-1 max-w-[14rem] text-[11px] font-bold leading-snug text-brand-red">Reason: {c.not_interested_reason}</div>
+                        <div className="mt-1 max-w-[7rem] text-[11px] font-bold leading-snug text-brand-red">Reason: {c.not_interested_reason}</div>
                       )}
                       {c.session_outcome && <div className="mt-1 text-[11px] font-bold text-slate-500">Session: {SESSION_LABEL[c.session_outcome]}</div>}
                     </td>
@@ -2052,7 +2052,7 @@ function StatusCell({ c, onSaved, onNeedsReason }: { c: Row; onSaved: () => void
       disabled={busy}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => change(e.target.value as Status)}
-      className={`max-w-[11rem] cursor-pointer rounded-full border-0 py-1 pl-3 pr-7 text-xs font-bold ring-1 focus:ring-2 focus:ring-brand ${
+      className={`w-full max-w-[7rem] cursor-pointer truncate rounded-full border-0 py-1 pl-2.5 pr-6 text-[11px] font-bold ring-1 focus:ring-2 focus:ring-brand ${
         c.status === "not_interested" ? "bg-slate-100 text-slate-500 ring-slate-200" : "bg-brand/5 text-navy ring-brand/20"
       } ${busy ? "opacity-50" : ""}`}
     >
