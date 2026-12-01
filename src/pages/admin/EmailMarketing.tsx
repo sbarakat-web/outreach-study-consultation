@@ -8,6 +8,7 @@ import { Templates } from "./marketing/Templates";
 import { Library } from "./marketing/Library";
 import { FooterSettings } from "./marketing/FooterSettings";
 import { BulkInvites, InviteQueue } from "./marketing/BulkInvites";
+import { Boosting } from "./marketing/Boosting";
 
 const TABS = [
   { key: "campaigns", label: "Campaigns" },
@@ -15,6 +16,7 @@ const TABS = [
   { key: "library", label: "Image library" },
   { key: "footer", label: "Footer" },
   { key: "invites", label: "Account invitations" },
+  { key: "boosting", label: "Boosting" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -48,6 +50,7 @@ export function EmailMarketing() {
       {tab === "library" && <Library />}
       {tab === "footer" && <FooterSettings />}
       {tab === "invites" && <Invitations onEditTemplate={() => choose("templates")} />}
+      {tab === "boosting" && <Boosting onEditTemplate={() => choose("templates")} />}
     </div>
   );
 }
