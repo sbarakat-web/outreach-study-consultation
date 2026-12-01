@@ -39,7 +39,7 @@ export interface Consultation {
   suggest_reminder_at: string | null;
   language: "en" | "fr" | "es" | "ar" | null;
   referral_code: string;
-  session_outcome: "interviewed" | "no_attendance" | "no_longer_interested" | null;
+  session_outcome: "interviewed" | "no_attendance" | "no_longer_interested" | "missed_call" | null;
   session_outcome_at: string | null;
   meeting_url: string | null;
   is_starred: boolean;

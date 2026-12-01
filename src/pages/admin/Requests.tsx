@@ -502,7 +502,7 @@ export function Requests({ mode = "all" }: { mode?: keyof typeof PAGE_TITLE }) {
   );
 }
 
-const SESSION_LABEL = { interviewed: "Interviewed", no_attendance: "No show", no_longer_interested: "No longer interested" } as const;
+const SESSION_LABEL = { interviewed: "Interviewed", no_attendance: "No show", no_longer_interested: "No longer interested", missed_call: "Missed call" } as const;
 
 const ALL_ZONES: string[] = (() => {
   try {

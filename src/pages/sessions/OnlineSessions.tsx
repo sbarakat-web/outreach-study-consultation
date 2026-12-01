@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Toaster, toast } from "sonner";
 import { ArrowLeft, ArrowRight, Check, Info, Loader2, NotebookPen, Play, Radio, ShieldCheck, Sparkles, X } from "lucide-react";
-import { supabase } from "../../lib/supabase";
+import { functionError, supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { CHAPTERS, IMAGES, PROGRAMMES, findBestMatch, programmeValue } from "./data";
 import { MaltaScene } from "./art";
@@ -18,9 +18,9 @@ import {
 } from "./Chapters";
 import { PresenterQueue, bucketize, queueOrder, type Candidate, type DocProgress } from "./PresenterQueue";
 import { documentTypesFor } from "../../lib/options";
-import { fillTab, notifyCandidate } from "../admin/calls";
+import { notifyCandidate } from "../admin/calls";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { CompleteDialog, type Outcome } from "./CompleteDialog";
+import { CompleteDialog, type Outcome, type OutcomeEmail } from "./CompleteDialog";
 import { buildPresentationPdf, pdfBase64, presentationFilename } from "./pdf";
 
 const HIDDEN_ACTION = "hidden_from_presenter_queue";
@@ -33,6 +33,7 @@ const OUTCOME_LABEL: Record<Outcome, string> = {
   interviewed: "Interviewed",
   no_attendance: "No show",
   no_longer_interested: "No Longer Interested",
+  missed_call: "Missed call",
 };
 
 function readLocalHidden(): string[] {
@@ -291,12 +292,10 @@ export function OnlineSessions() {
 
   const selectedProgramme = PROGRAMMES.find((p) => p.id === selectedId);
 
-  const recordOutcome = (outcome: Outcome, comment: string) => {
+  const recordOutcome = (outcome: Outcome, comment: string, email?: OutcomeEmail) => {
     if (!candidate) return;
     const c = candidate;
-    // Open the WhatsApp tab synchronously inside the click so pop-up blockers allow it.
-    const waTab =
-      (outcome === "interviewed" && selectedProgramme) || (outcome === "no_attendance" && c.whatsapp) ? window.open("about:blank", "_blank") : null;
+    // Online sessions never open WhatsApp automatically; candidates are contacted by email.
     setBusy(true);
     (async () => {
       try {
@@ -309,8 +308,13 @@ export function OnlineSessions() {
               })
             : await supabase.rpc("mark_candidate_session_outcome", { _application_id: c.id, _outcome: outcome, _comment: comment });
         if (error) {
-          waTab?.close();
-          toast.error(error.message.includes("Booked Appointment") ? `${c.full_name} is no longer in the Booked Appointment stage.` : error.message);
+          toast.error(
+            error.message.includes("Booked Appointment")
+              ? `${c.full_name} is no longer in the Booked Appointment stage.`
+              : error.message.includes("INVALID_OUTCOME") || error.message.includes("session_outcome_check")
+                ? "“Missed call” isn't switched on yet — run the missed-call SQL in Supabase first."
+                : error.message,
+          );
           return;
         }
 
@@ -331,19 +335,21 @@ export function OnlineSessions() {
                 presentationPdfFilename: presentationFilename(c.full_name),
               },
             });
-            if (data?.waUrl && waTab) waTab.location.href = data.waUrl;
-            else waTab?.close();
-            if (data?.ok) toast.success(`Email sent to ${c.full_name}; WhatsApp is ready to send`);
+            if (data?.ok) toast.success(`Email sent to ${c.full_name}`);
             else toast.error("Candidate was interviewed, but the recap email failed");
           } catch {
-            waTab?.close();
             toast.error("Candidate was interviewed, but the recap email failed");
           }
         } else if (outcome === "no_attendance") {
-          // Automatic rebooking: email + WhatsApp "pick a new time".
+          // Automatic rebooking email: "pick a new time".
           const r = await notifyCandidate("rebook", c.id);
-          fillTab(waTab, r.data?.waUrl);
           toast.success(r.data?.ok ? `${c.full_name}: rebooking email sent` : `${c.full_name} moved to No show (rebooking email not sent)`);
+        } else if (outcome === "missed_call") {
+          // The apology the presenter previewed; older notify versions fall back to the standard "pick a new time" email.
+          let r = await notifyCandidate("missed-call", c.id, undefined, { subject: email?.subject, message: email?.message });
+          if (!r.data?.ok && ((await functionError(r.error, r.data)) ?? "").includes("Unknown type")) r = await notifyCandidate("rebook", c.id);
+          if (r.data?.ok) toast.success(`Apology email sent to ${c.full_name} — they'll choose a new time on their dashboard`);
+          else toast.error(`${c.full_name} moved to Missed call, but the email could not be sent`);
         } else {
           toast.success(`${c.full_name} moved to ${OUTCOME_LABEL[outcome]}`);
         }

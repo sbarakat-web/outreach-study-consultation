@@ -166,6 +166,7 @@ const en = {
   "docs.dueBy": "Please upload your documents by {date}.",
   "sess.doneText": "Thank you for joining. Next step: upload the documents for your chosen programme. We've emailed you your personalised presentation.",
   "sess.missed": "We missed you at your call. Please pick a new time below.",
+  "sess.missedByUs": "We're sorry we missed your call. Please choose a new date and time below.",
 
   "pw.info": "You sign in with a code sent by email. A password is optional.",
   "pw.set": "Set a password",

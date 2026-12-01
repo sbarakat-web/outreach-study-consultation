@@ -12,6 +12,7 @@ const OUTCOME = {
   interviewed: { label: "Interviewed", style: "bg-emerald-100 text-emerald-800" },
   no_attendance: { label: "No show", style: "bg-amber-100 text-amber-800" },
   no_longer_interested: { label: "No longer interested", style: "bg-rose-100 text-rose-800" },
+  missed_call: { label: "Missed call", style: "bg-sky-100 text-sky-800" },
 } as const;
 
 export const isBookedForSession = (c: Consultation) =>
@@ -110,6 +111,9 @@ export function SessionPanel({ c }: { c: Consultation }) {
         !c.session_outcome && <p className="text-slate-600">Confirm the call above to add this candidate to the online-session queue.</p>
       )}
 
+      {c.session_outcome === "missed_call" && !booked && (
+        <p className="text-slate-600">We missed this call. The candidate was sent an apology and chooses a new time from their dashboard. Confirm the new time to re-queue them.</p>
+      )}
       {c.session_outcome === "no_attendance" && !booked && (
         <p className="text-slate-600">The candidate missed the session and can pick a new time from their dashboard. Confirm the new time to re-queue them.</p>
       )}

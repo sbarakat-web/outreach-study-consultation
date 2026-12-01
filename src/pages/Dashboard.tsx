@@ -531,6 +531,7 @@ export function CallPage() {
             !lost && (
               <>
                 {c.session_outcome === "no_attendance" && c.call_status !== "confirmed" && <Alert tone="info">{t("sess.missed")}</Alert>}
+                {c.session_outcome === "missed_call" && c.call_status === "none" && <Alert tone="info">{t("sess.missedByUs")}</Alert>}
                 <BookingCalendar c={c} onRequested={reload} />
               </>
             )

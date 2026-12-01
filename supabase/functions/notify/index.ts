@@ -1,6 +1,8 @@
 // Candidate emails sent by staff actions:
 //   { type: "call-confirmed", consultationId }    time in the candidate's time zone, Meet link, .ics, prepare documents
 //   { type: "rebook", consultationId }            missed session → pick a new time
+//   { type: "missed-call", consultationId, subject, message }  we missed the call: apology written/previewed
+//                                                  by the presenter, button to choose a new time on the dashboard
 //   { type: "booking-link", consultationId }      send the real Google booking page for the call
 //   { type: "suggest-time", consultationId, at }  propose a time; the candidate accepts with one click
 //   { type: "hold", consultationId, at }          time agreed with the candidate: hold it as awaiting confirmation
@@ -46,7 +48,7 @@ Deno.serve(async (req) => {
   ]);
   if (!a && !p) return json({ error: "Staff only" }, 403);
 
-  const { type, consultationId, at, meetUrl } = await req.json().catch(() => ({}));
+  const { type, consultationId, at, meetUrl, subject: customSubject, message: customMessage } = await req.json().catch(() => ({}));
   const { data: c } = await db.from("consultations").select("*").eq("id", consultationId).maybeSingle();
   if (!c) return json({ error: "Candidate not found" }, 404);
   const first = firstName(c);
@@ -98,6 +100,22 @@ Deno.serve(async (req) => {
       "Pick a new time for your free call",
     );
     wa = `Hi ${first}, we missed you at your Outreach call today. Please pick a new time here: ${APP_URL()}/dashboard`;
+  } else if (type === "missed-call") {
+    // Written (or edited) by the presenter in the preview; plain text, paragraphs separated by blank lines.
+    const subj = String(customSubject ?? "").trim().slice(0, 200);
+    const body = String(customMessage ?? "").trim().slice(0, 5000);
+    if (!subj || !body) return json({ error: "Subject and message are required" }, 400);
+    subject = subj;
+    html = layout(
+      eyebrow("Choose a new time") +
+        body
+          .split(/\n{2,}/)
+          .map((p) => para(escape(p).replace(/\n/g, "<br>"), true))
+          .join("") +
+        actions(button(`${APP_URL()}/dashboard`, "📅 Choose a new date and time")),
+      "Choose a new date and time for your free call",
+    );
+    wa = "";
   } else if (type === "booking-link") {
     const asked = c.requested_call_times?.[0] ? whenIn(c.requested_call_times[0], tz).main : null;
     subject = `${first}, book your free call with Outreach`;
