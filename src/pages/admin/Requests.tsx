@@ -381,9 +381,9 @@ export function Requests({ mode = "all" }: { mode?: keyof typeof PAGE_TITLE }) {
                   <th className="px-5 py-3 font-bold">Candidate</th>
                   <th className="hidden px-3 py-3 font-bold md:table-cell">Course</th>
                   <th className="hidden px-3 py-3 font-bold sm:table-cell">Call</th>
-                  <th className="px-3 py-3 font-bold">Status</th>
-                  <th className="hidden px-3 py-3 font-bold md:table-cell">Comments</th>
-                  <th className="hidden px-5 py-3 font-bold lg:table-cell">Received</th>
+                  <th className="w-36 px-3 py-3 font-bold">Status</th>
+                  <th className="hidden w-[38%] min-w-[18rem] px-3 py-3 font-bold md:table-cell">Comments</th>
+                  {canDelete && <th className="w-12" aria-label="Delete" />}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -398,7 +398,13 @@ export function Requests({ mode = "all" }: { mode?: keyof typeof PAGE_TITLE }) {
                       <button className="text-left font-bold hover:text-brand" onClick={() => setOpenId(c.id)}>
                         {c.full_name}
                       </button>
-                      <div className="text-xs text-slate-500">{c.country ?? c.email}</div>
+                      <div className="text-xs text-slate-500">
+                        {c.country ?? c.email}
+                        <span className="text-slate-400" title={`Received ${new Date(c.created_at).toLocaleString()}`}>
+                          {" · "}
+                          {formatSlot(c.created_at, { hour: undefined, minute: undefined, weekday: undefined, month: "short" })}
+                        </span>
+                      </div>
                       {c.tracking?.agent && (
                         <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-bold text-violet-700" title="Added by a partner agent">
                           via agent · {c.tracking.agent}
@@ -425,19 +431,18 @@ export function Requests({ mode = "all" }: { mode?: keyof typeof PAGE_TITLE }) {
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="w-36 px-3 py-3">
                       <StatusCell c={c} onSaved={load} onNeedsReason={() => setOpenId(c.id)} />
                       {c.status === "not_interested" && c.not_interested_reason && (
                         <div className="mt-1 max-w-[14rem] text-[11px] font-bold leading-snug text-brand-red">Reason: {c.not_interested_reason}</div>
                       )}
                       {c.session_outcome && <div className="mt-1 text-[11px] font-bold text-slate-500">Session: {SESSION_LABEL[c.session_outcome]}</div>}
                     </td>
-                    <td className="hidden w-64 max-w-[16rem] px-3 py-3 md:table-cell" onClick={(e) => e.stopPropagation()}>
+                    <td className="hidden w-[38%] min-w-[18rem] px-3 py-3 md:table-cell" onClick={(e) => e.stopPropagation()}>
                       <CommentCell c={c} onSaved={load} />
                     </td>
-                    <td className="hidden px-5 py-3 text-slate-500 lg:table-cell">
-                      {new Date(c.created_at).toLocaleDateString()}
-                      {canDelete && (
+                    {canDelete && (
+                    <td className="w-12 pe-4 text-right">
                         <button
                           type="button"
                           aria-label={`Delete ${c.full_name}`}
@@ -447,12 +452,12 @@ export function Requests({ mode = "all" }: { mode?: keyof typeof PAGE_TITLE }) {
                             e.stopPropagation();
                             removeLeads([c]);
                           }}
-                          className="ml-3 inline-grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-red-50 hover:text-brand-red disabled:opacity-40"
+                          className="inline-grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-red-50 hover:text-brand-red disabled:opacity-40"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
-                      )}
                     </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -934,12 +939,12 @@ function Detail({ c, all, onClose, onSaved, onNext }: { c: Row; all: Row[]; onCl
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-navy/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 p-2 backdrop-blur-[2px] sm:p-6" onClick={onClose}>
       <aside
         role="dialog"
         aria-modal="true"
         aria-labelledby="detail-title"
-        className="flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white shadow-2xl"
+        className="flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-y-auto rounded-2xl bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sticky top-0 z-10 border-b border-slate-100 bg-white">
@@ -2085,7 +2090,7 @@ function CommentCell({ c, onSaved }: { c: Row; onSaved: () => void }) {
       <div className="space-y-1.5">
         <textarea
           autoFocus
-          rows={3}
+          rows={4}
           value={text}
           aria-label={`Comment for ${c.full_name}`}
           onChange={(e) => setText(e.target.value)}
@@ -2094,7 +2099,7 @@ function CommentCell({ c, onSaved }: { c: Row; onSaved: () => void }) {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
           }}
           placeholder="Call outcome, next steps…"
-          className="field min-h-0 py-1.5 text-xs"
+          className="field min-h-0 py-2 text-sm"
         />
         <span className="flex items-center gap-1.5">
           <button type="button" onClick={save} disabled={saving} className="rounded-full bg-brand px-3 py-1 text-[11px] font-bold text-white hover:bg-brand/90 disabled:opacity-60">
@@ -2116,12 +2121,12 @@ function CommentCell({ c, onSaved }: { c: Row; onSaved: () => void }) {
       className="group block w-full rounded-lg px-2 py-1 text-left hover:bg-white hover:ring-1 hover:ring-brand/30"
     >
       {c.admin_notes ? (
-        <span className="line-clamp-2 whitespace-pre-line text-xs text-slate-600">
-          <MessageSquare className="mr-1 inline h-3 w-3 text-brand" />
+        <span className="line-clamp-4 whitespace-pre-line text-sm leading-snug text-slate-700">
+          <MessageSquare className="mr-1.5 inline h-3.5 w-3.5 text-brand" />
           {c.admin_notes}
         </span>
       ) : (
-        <span className="text-xs text-slate-300 group-hover:text-brand">+ Add comment</span>
+        <span className="text-sm text-slate-300 group-hover:text-brand">+ Add comment</span>
       )}
     </button>
   );
