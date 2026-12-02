@@ -325,6 +325,11 @@ const RAW: Record<string, Partial<Record<Level, Row[]>>> = {
     master: [[EIE, "MBA in Accounting and Finance", "MQF 7", "2 years", "€7.5K", "€6K"]],
   },
   business: {
+    diploma: [
+      [EIE, "Undergraduate Higher Diploma in Business Administration", "MQF 5", "2 years", "€7.5K", "€6K"],
+      [GBS, "Award in Business Management and Study Skills", "MQF 5", "1 year", "€5K", "-"],
+      [SBM, "Extended Diploma in Business Management", "OTHM 5", "2 years", "€5K", "€5K"],
+    ],
     bachelor: [
       [EIE, "BA Business Administration", "MQF 6", "3 years", "€7.5K", "€6K", "€6K"],
       [LSC, "Bachelors with Honours in Business Administration", "FHEQ Level 6", "3 years", "€14,950", "-", "-"],

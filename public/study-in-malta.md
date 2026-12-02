@@ -45,6 +45,9 @@ Fees below are the displayed annual fees. A dash means no further annual fee is 
 
 | Institution | Programme | Level | Duration | Displayed fees |
 |---|---|---:|---:|---:|
+| EIE European Business School | Undergraduate Higher Diploma in Business Administration | MQF 5 | 2 years | €7,500; €6,000 |
+| GBS Malta | Award in Business Management and Study Skills | MQF 5 | 1 year | €5,000 |
+| School of Business & Management Malta | Extended Diploma in Business Management | OTHM 5 | 2 years | €5,000; €5,000 |
 | EIE European Business School | BA Business Administration | MQF 6 | 3 years | €7,500; €6,000; €6,000 |
 | London School of Commerce Malta | Bachelors with Honours in Business Administration | FHEQ 6 | 3 years | €14,950 |
 | EIE European Business School | MBA | MQF 7 | 2 years | €7,500; €6,000 |
