@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, GraduationCap, Laptop, MapPin, Send } from "lucide-react";
 import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
 import { supabase } from "../lib/supabase";
@@ -110,6 +110,20 @@ function initialDraft(): Draft {
 }
 
 export function Apply() {
+  // Links such as /#apply (e.g. "Start your free consultation" on /hero): the form renders after
+  // load, so scroll to the anchor once it exists.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    const id = decodeURIComponent(hash.slice(1));
+    const go = () => document.getElementById(id)?.scrollIntoView({ block: "start" });
+    const raf = requestAnimationFrame(go);
+    const t = setTimeout(go, 350); // again after fonts/images settle
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t);
+    };
+  }, [hash]);
   const { session } = useAuth();
   const { lang, t, tv } = useI18n();
   const content = landingContent(lang);

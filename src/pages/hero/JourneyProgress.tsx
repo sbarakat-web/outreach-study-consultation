@@ -40,14 +40,14 @@ export function JourneyProgress({ chapters }: { chapters: Chapter[] }) {
         </div>
       </nav>
 
-      {/* Phone: slim bar under the header. */}
-      <nav aria-label="Journey" className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4rem)] z-40 lg:hidden">
-        <div className="h-0.5 bg-white/15">
+      {/* Phone/tablet: thin progress line on the header's bottom edge (each scene shows its own "0X / 07"). */}
+      <nav aria-label="Journey progress" className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4rem)] z-50 sm:top-[calc(env(safe-area-inset-top)+5rem)] lg:hidden">
+        <div className="h-0.5 bg-white/10">
           <div className="h-full bg-white transition-all duration-500" style={{ width: `${((active + 1) / chapters.length) * 100}%` }} />
         </div>
-        <p className="hero-container mt-2 text-[11px] font-bold uppercase tracking-[0.25em] text-white/80">
-          {String(active + 1).padStart(2, "0")} · {chapters[active]?.label}
-        </p>
+        <span className="sr-only">
+          Chapter {active + 1} of {chapters.length}: {chapters[active]?.label}
+        </span>
       </nav>
     </>
   );

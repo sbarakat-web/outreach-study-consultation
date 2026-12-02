@@ -400,3 +400,11 @@ textarea {
   .hero-landing .career-cap { display: none; }
   .hero-landing .career-next { opacity: 1; }
 }
+
+/* ---- /hero · phone & tablet comfort (bottom Apply bar, readable labels) */
+@media (max-width: 1023px) {
+  .hero-landing .hero-scene-pad { padding-bottom: max(6.5rem, calc(env(safe-area-inset-bottom) + 5.5rem)); }
+  .hero-landing .dream-scroll { font-size: 11px; }
+  .hero-landing .travel-dest { bottom: max(5.5rem, calc(env(safe-area-inset-bottom) + 5rem)); }
+  .hero-landing .travel-dest [class*="text-[10px]"] { font-size: 11px; }
+}

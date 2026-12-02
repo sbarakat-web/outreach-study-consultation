@@ -1,8 +1,6 @@
 import { Link } from "react-router-dom";
-import { MessageCircle } from "lucide-react";
 import type { Chapter } from "./chapters";
 import { SceneBackground } from "./SceneBackground";
-import { waLink, whatsappNumber } from "../../lib/options";
 
 const ALIGN = {
   start: "items-end md:items-center md:justify-start md:text-start",
@@ -44,21 +42,11 @@ export function Scene({ chapter, index, total }: { chapter: Chapter; index: numb
           {chapter.cta && (
             <div className={`mt-8 flex flex-col gap-3 sm:flex-row ${isCenter ? "sm:justify-center" : ""}`}>
               <Link
-                to="/"
-                className="inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-base font-bold text-white shadow-lg shadow-brand/30 transition hover:bg-brand/90"
+                to={{ pathname: "/", hash: "#apply" }}
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-brand px-7 text-base font-bold text-white shadow-lg shadow-brand/30 transition hover:bg-brand/90 sm:w-auto"
               >
                 Start your free consultation
               </Link>
-              {whatsappNumber && (
-                <a
-                  href={waLink(whatsappNumber, "Hi! I'd like to study in Malta.")}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/40 px-7 text-base font-bold text-white backdrop-blur-sm transition hover:bg-white/10"
-                >
-                  <MessageCircle className="h-5 w-5" aria-hidden /> WhatsApp us
-                </a>
-              )}
             </div>
           )}
         </div>
