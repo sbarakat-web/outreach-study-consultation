@@ -20,9 +20,10 @@ import {
 import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
 import { CountryPicker } from "../../components/CountryPicker";
 import { COUNTRIES, countryByCode, timeZonesOf } from "../../lib/countries";
-import { AREAS, ENGLISH_COURSES, ENGLISH_PROVIDERS, PROGRAMMES, programmeValue } from "../sessions/data";
+import { ENGLISH_COURSES } from "../sessions/data";
 import { BookingReminderButton, CallPanel, PickAnotherButton } from "./CallPanel";
 import { ReminderEditor } from "./ReminderEditor";
+import { CoursePicker } from "./CoursePicker";
 import { readEnrolment } from "../OnlineEnrolment";
 import { candidateTime, cleanMeetLink, confirmWithMeet, googleApi, maltaTime, needsBooking, notifyCandidate, waitingWhatsApp } from "./calls";
 import { SessionPanel, sessionHref } from "./SessionPanel";
@@ -647,9 +648,9 @@ function AddLead({ onClose, onCreated }: { onClose: () => void; onCreated: (id: 
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-navy/45 p-4" onClick={onClose}>
-      <Card>
-        <form onSubmit={submit} className="w-[min(36rem,calc(100vw-2rem))] space-y-4 p-6" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 p-2 backdrop-blur-[2px] sm:p-6" onClick={onClose}>
+      <div className="max-h-[94dvh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+        <form onSubmit={submit} className="space-y-5 p-5 sm:p-8" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-xl font-black">Add new lead</h2>
@@ -680,26 +681,7 @@ function AddLead({ onClose, onCreated }: { onClose: () => void; onCreated: (id: 
               {phoneCheck === false && <p className="mt-1 text-xs font-bold text-brand-red">Not a valid number for {countryByCode(dialCountry)?.name ?? dialCountry}</p>}
             </div>
           </div>
-          <div>
-            <label className="label" htmlFor="new-lead-course">Programme</label>
-            <select id="new-lead-course" className="field" value={course} onChange={(e) => setCourse(e.target.value)}>
-              <option value="">Not chosen yet</option>
-              {ENGLISH_PROVIDERS.map((provider) => (
-                <optgroup key={provider.name} label={`English · ${provider.name}`}>
-                  {ENGLISH_COURSES.filter((c) => c.provider === provider.name).map((c) => (
-                    <option key={c.id} value={c.value}>{c.label} · {c.price}</option>
-                  ))}
-                </optgroup>
-              ))}
-              {AREAS.filter((area) => area.key !== "english").map((area) => (
-                <optgroup key={area.key} label={area.name}>
-                  {PROGRAMMES.filter((p) => p.area === area.key).map((p) => (
-                    <option key={p.id} value={programmeValue(p)}>{p.course} — {p.school} · {p.totalFee}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
+          <CoursePicker value={course} onChange={setCourse} />
           <div>
             <label className="label" htmlFor="new-lead-status">Status</label>
             <select id="new-lead-status" className="field" value={status} onChange={(e) => setStatus(e.target.value as Status)}>
@@ -752,7 +734,7 @@ function AddLead({ onClose, onCreated }: { onClose: () => void; onCreated: (id: 
           )}
           <Button type="submit" loading={saving} className="w-full"><Plus className="h-4 w-4" /> {booked ? "Add lead and send meeting email" : "Add lead and send email"}</Button>
         </form>
-      </Card>
+      </div>
     </div>
   );
 }
