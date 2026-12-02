@@ -25,9 +25,14 @@ export function EmailMarketing() {
     const t = new URLSearchParams(window.location.search).get("tab");
     return (TABS.find((x) => x.key === t)?.key ?? "campaigns") as Tab;
   });
+  const [openTemplate, setOpenTemplate] = useState<string | null>(null);
   const choose = (t: Tab) => {
     setTab(t);
     window.history.replaceState(null, "", `?tab=${t}`);
+  };
+  const editTemplate = (id: string) => {
+    setOpenTemplate(id);
+    choose("templates");
   };
   return (
     <div className="space-y-6">
@@ -46,11 +51,11 @@ export function EmailMarketing() {
         ))}
       </div>
       {tab === "campaigns" && <Campaigns />}
-      {tab === "templates" && <Templates />}
+      {tab === "templates" && <Templates openId={openTemplate} onOpened={() => setOpenTemplate(null)} />}
       {tab === "library" && <Library />}
       {tab === "footer" && <FooterSettings />}
-      {tab === "invites" && <Invitations onEditTemplate={() => choose("templates")} />}
-      {tab === "boosting" && <Boosting onEditTemplate={() => choose("templates")} />}
+      {tab === "invites" && <Invitations onEditTemplate={() => editTemplate("account-invite")} />}
+      {tab === "boosting" && <Boosting onEditTemplate={editTemplate} />}
     </div>
   );
 }

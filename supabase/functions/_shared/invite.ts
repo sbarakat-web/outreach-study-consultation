@@ -9,9 +9,21 @@ type Row = Record<string, any>;
 
 const env = (k: string) => Deno.env.get(k) ?? "";
 
-/** Render the "Account invite" template for one contact, send it and record the result. */
+/** Boosting rotates three emails: 1st send → boost-1, 2nd → boost-2, 3rd → boost-3, 4th → boost-1 … */
+export const BOOST_TEMPLATES = ["boost-1", "boost-2", "boost-3"];
+export const boostTemplateId = (sendCount: number) => BOOST_TEMPLATES[Math.max(0, sendCount || 0) % BOOST_TEMPLATES.length];
+
+/**
+ * Render the invitation for one contact, send it and record the result. Boosted contacts get the
+ * rotating Boosting template for this send (falls back to "Account invite" if it was deleted);
+ * everyone else gets "Account invite".
+ */
 export async function sendInvite(db: Db, contact: Row) {
-  const { data: template } = await db.from("marketing_email_templates").select("*").eq("id", "account-invite").maybeSingle();
+  let template: Row | null = null;
+  if (contact.boost) {
+    ({ data: template } = await db.from("marketing_email_templates").select("*").eq("id", boostTemplateId(contact.send_count)).maybeSingle());
+  }
+  if (!template) ({ data: template } = await db.from("marketing_email_templates").select("*").eq("id", "account-invite").maybeSingle());
   const functionsUrl = `${env("SUPABASE_URL")}/functions/v1`;
   const clickUrl = `${functionsUrl}/marketing-track?token=${contact.tracking_token}&action=click`;
   const openUrl = `${functionsUrl}/marketing-track?token=${contact.tracking_token}&action=open`;

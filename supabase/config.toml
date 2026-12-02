@@ -416,3 +416,7 @@ verify_jwt = true
 [functions.presenter-link]
 # Public: checks its own key (presenter_links). The app uses an sb_publishable key, which is not a JWT.
 verify_jwt = false
+
+[functions.process-marketing-followups]
+# Called every minute by pg_cron without a JWT (see migrations/20261025170000_invite_queue.sql).
+verify_jwt = false

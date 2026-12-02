@@ -18,10 +18,22 @@ export function useTemplates() {
   return { templates, load };
 }
 
-export function Templates() {
+/** Badge for built-in templates: the account invite and the three rotating Boosting emails. */
+const systemLabel = (id: string) => (/^boost-\d$/.test(id) ? `Boosting · email ${id.slice(-1)}` : "Account invitations");
+
+export function Templates({ openId, onOpened }: { openId?: string | null; onOpened?: () => void }) {
   const { templates, load } = useTemplates();
   const [editing, setEditing] = useState<Template | null>(null);
   const [msg, setMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+
+  // Opened from another tab (e.g. Boosting → "Edit"): go straight to that template.
+  useEffect(() => {
+    if (!openId || !templates) return;
+    const t = templates.find((x) => x.id === openId);
+    if (t) setEditing(t);
+    else setMsg({ tone: "error", text: "That template does not exist yet — run the Boosting templates SQL (see the Boosting tab)." });
+    onOpened?.();
+  }, [openId, templates, onOpened]);
 
   if (!templates) return <Spinner />;
   if (editing)
@@ -61,7 +73,7 @@ export function Templates() {
             <div className="flex-1 space-y-1 px-5 py-4">
               <div className="flex items-center gap-2">
                 <h3 className="font-black text-navy">{t.name ?? "Untitled"}</h3>
-                {t.is_system && <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-bold text-brand">Account invitations</span>}
+                {t.is_system && <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-bold text-brand">{systemLabel(t.id)}</span>}
               </div>
               <p className="truncate text-sm text-slate-500">{t.subject}</p>
               <p className="text-[11px] text-slate-400">
