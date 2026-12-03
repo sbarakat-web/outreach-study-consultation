@@ -2,6 +2,7 @@
 // with a timestamp before sending, so extra calls never send twice.
 //   24h before a confirmed call  → email
 //   1h before                    → email (+ WhatsApp via Twilio when configured)
+//   call confirmed (any way)     → Nikolai + Soufiane get "session confirmed" with a one-click link into it
 //   10 min before                → presenters get a one-click sign-in link to the online session
 //   30 min after, no outcome     → presenters get "what happened?" with the same one-click link (once per call time)
 //   documents due in ≤3 days / due now, required files missing → email
@@ -11,6 +12,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { actions, button, eyebrow, facts, highlight, layout, para, title, escape, CANDIDATE_REPLY_TO } from "../_shared/email.ts";
 import { loadAdvisor, sendEmail as sendCallEmail, suggestEmail } from "../_shared/call.ts";
+import { processTeamAlerts } from "../_shared/team-session.ts";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
 const APP_URL = () => env("APP_URL") || "https://consultation.outreachstudy.eu";
@@ -173,7 +175,8 @@ Deno.serve(async () => {
   const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
   const now = Date.now();
   const iso = (ms: number) => new Date(ms).toISOString();
-  const sent = { h24: 0, h1: 0, docs: 0, confirm: 0, presenter: 0, overdue: 0, goodbye: 0 };
+  const sent = { h24: 0, h1: 0, docs: 0, confirm: 0, presenter: 0, overdue: 0, goodbye: 0, team: 0 };
+  sent.team = await processTeamAlerts(db).catch((e) => (console.error("send-reminders: team alerts failed", e), 0));
 
   // Claim a reminder column atomically; returns the row only if this call won it.
   const claim = async (id: string, column: string) => {

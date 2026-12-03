@@ -1,6 +1,7 @@
-// "Session confirmed" email for the team (every session presenter, e.g. Nikolai, plus PRESENTER_CC, Soufiane).
-// Sent when a call is confirmed. Each person gets their own one-click link (/go#k=<key>&c=<candidate>) that signs
-// them in and opens this candidate's online session: no email code, no password. The key is new for every email;
+// "Session confirmed" email for the team: Nikolai and Soufiane (TEAM_SESSION_EMAILS) plus every session presenter.
+// Sent by send-reminders (every minute) for each confirmed call, once per call time (consultations.team_alert_for),
+// so it goes out however the call was confirmed (admin confirm, new booked lead, Google booking) and again if moved.
+// Each person gets their own one-click link (/go#k=<key>&c=<candidate>) that signs them in and opens this candidate's online session: no email code, no password. The key is new for every email;
 // only its SHA-256 is stored in presenter_links, and it stops working 3 days after the call (expires_at).
 import { actions, button, eyebrow, facts, layout, para, title, escape } from "./email.ts";
 import { APP_URL, sendEmail } from "./call.ts";
@@ -10,7 +11,11 @@ type Db = any;
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
 
-const PRESENTER_CC = () => Deno.env.get("PRESENTER_CC") || "sbarakat@outreachrecruitment.net";
+const TEAM = () =>
+  (Deno.env.get("TEAM_SESSION_EMAILS") || "ncalleja@outreachrecruitment.net,sbarakat@outreachrecruitment.net")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
 const PATHS: Record<string, string> = { english: "English course", higher_education: "Higher education" };
 const SITE = { url: "https://outreachrecruitment.net", label: "outreachrecruitment.net", brand: "Outreach Recruitment — Study in Malta" };
 
@@ -30,11 +35,12 @@ async function sessionLink(db: Db, email: string, c: Row) {
   return `${APP_URL()}/go#k=${key}&c=${c.id}`;
 }
 
-/** Email every presenter (and Soufiane) that the session is confirmed, with a one-click link into it. */
+/** Email Nikolai, Soufiane and every presenter that the session is confirmed, each with a one-click link into it. */
 export async function alertTeamConfirmed(db: Db, c: Row) {
-  if (!c?.preferred_call_at) return;
+  if (!c?.preferred_call_at) return 0;
   const { data: rows } = await db.from("session_presenters").select("email");
-  const team = [...new Set([...(rows ?? []).map((r: { email: string }) => r.email.toLowerCase()), PRESENTER_CC().toLowerCase()])];
+  const team = [...new Set([...TEAM(), ...(rows ?? []).map((r: { email: string }) => r.email.toLowerCase())])];
+  let sent = 0;
   const malta = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Malta" }).format(
     new Date(c.preferred_call_at),
   );
@@ -42,7 +48,7 @@ export async function alertTeamConfirmed(db: Db, c: Row) {
   for (const [i, to] of team.entries()) {
     if (i > 0) await pause(700); // Resend rate limit
     const open = (await sessionLink(db, to, c)) ?? `${APP_URL()}/login?next=${encodeURIComponent(sessionPath)}&email=${encodeURIComponent(to)}`;
-    await sendEmail({
+    const result = await sendEmail({
       to,
       subject: `✅ Session confirmed: ${c.full_name} — ${malta} (Malta)`,
       html: layout(
@@ -64,5 +70,33 @@ export async function alertTeamConfirmed(db: Db, c: Row) {
         SITE,
       ),
     });
+    if (result === "sent") sent++;
+    else console.error(`team-session: email to ${to} failed: ${result}`);
   }
+  return sent;
+}
+
+/** Every minute: confirmed upcoming calls whose team email wasn't sent for this call time yet (claimed first). */
+export async function processTeamAlerts(db: Db) {
+  const now = Date.now();
+  const { data: calls } = await db
+    .from("consultations")
+    .select("*")
+    .eq("call_status", "confirmed")
+    .is("call_declined_at", null)
+    .gt("preferred_call_at", new Date(now).toISOString())
+    .lt("preferred_call_at", new Date(now + 60 * 86_400_000).toISOString())
+    .order("preferred_call_at")
+    .limit(50);
+  let n = 0;
+  for (const c of calls ?? []) {
+    if (n >= 5) break; // a few per run keeps us well inside the function time limit
+    if (c.team_alert_for && new Date(c.team_alert_for).getTime() === new Date(c.preferred_call_at).getTime()) continue;
+    const q = db.from("consultations").update({ team_alert_for: c.preferred_call_at }).eq("id", c.id).eq("preferred_call_at", c.preferred_call_at);
+    const { data: won } = await (c.team_alert_for ? q.eq("team_alert_for", c.team_alert_for) : q.is("team_alert_for", null)).select("id");
+    if (!won?.length) continue;
+    await alertTeamConfirmed(db, c);
+    n++;
+  }
+  return n;
 }

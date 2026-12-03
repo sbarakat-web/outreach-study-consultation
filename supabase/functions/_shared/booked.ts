@@ -8,7 +8,6 @@ import { actions, button, eyebrow, facts, layout, para, title, escape } from "./
 import { APP_URL, CALL_MINUTES, firstName, sendEmail, tzOf, whenIn } from "./call.ts";
 import { adminRecipients } from "./admins.ts";
 import { gcalLink } from "./gcal.ts";
-import { alertTeamConfirmed } from "./team-session.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -269,8 +268,6 @@ export async function confirmCall(db: Db, c: Row, meetUrl: string | null, staffE
     .single();
   if (error || !row) return { error: error?.message ?? "Could not confirm the call" };
   const email = await sendWaitingEmail(row);
-  // The presenters (and Soufiane) get a one-click link into this candidate's online session.
-  await alertTeamConfirmed(db, row).catch((e) => console.error("confirmCall: team email failed", e));
   return { row, emailed: email === "sent" };
 }
 
