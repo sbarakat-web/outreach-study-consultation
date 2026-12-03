@@ -33,7 +33,8 @@ interface Draft {
 }
 
 const DRAFT_KEY = "apply_draft_v1";
-const INELIGIBLE_COUNTRIES = new Set(["PK"]);
+// Paused because of recent student visa refusals (also blocked in book_consultation).
+const INELIGIBLE_COUNTRIES = new Set(["PK", "NG"]);
 // The first step chooses a route and academic category; the form then shows its real courses.
 const onlineOfferOn = ONLINE_ENGLISH.some((p) => !!activeOffer(p));
 const MALTA_ENGLISH_COURSE = "English Language Course in Malta";
