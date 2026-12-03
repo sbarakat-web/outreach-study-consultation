@@ -62,6 +62,8 @@ export function App() {
             <Route path="login" element={<Login />} />
             {/* Nikolai's personal one-click link (/loginnikki#k=…): no email, no code; stays signed in. */}
             <Route path="loginnikki" element={<PresenterLogin email="ncalleja@outreachrecruitment.net" name="Nikolai" />} />
+            {/* One-click link from the "session confirmed" team email (/go#k=…&c=<candidate>): opens that session. */}
+            <Route path="go" element={<PresenterLogin />} />
             <Route path="reset-password" element={<ResetPassword />} />
             <Route path="confirm-call" element={<ConfirmCall />} />
             <Route path="email-preferences" element={<EmailPreferences />} />

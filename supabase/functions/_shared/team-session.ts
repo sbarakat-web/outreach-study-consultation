@@ -1,0 +1,68 @@
+// "Session confirmed" email for the team (every session presenter, e.g. Nikolai, plus PRESENTER_CC, Soufiane).
+// Sent when a call is confirmed. Each person gets their own one-click link (/go#k=<key>&c=<candidate>) that signs
+// them in and opens this candidate's online session: no email code, no password. The key is new for every email;
+// only its SHA-256 is stored in presenter_links, and it stops working 3 days after the call (expires_at).
+import { actions, button, eyebrow, facts, layout, para, title, escape } from "./email.ts";
+import { APP_URL, sendEmail } from "./call.ts";
+
+// deno-lint-ignore no-explicit-any
+type Db = any;
+// deno-lint-ignore no-explicit-any
+type Row = Record<string, any>;
+
+const PRESENTER_CC = () => Deno.env.get("PRESENTER_CC") || "sbarakat@outreachrecruitment.net";
+const PATHS: Record<string, string> = { english: "English course", higher_education: "Higher education" };
+const SITE = { url: "https://outreachrecruitment.net", label: "outreachrecruitment.net", brand: "Outreach Recruitment — Study in Malta" };
+
+const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+const sha256 = async (s: string) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))));
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A personal sign-in link into this candidate's session, or null if it could not be stored. */
+async function sessionLink(db: Db, email: string, c: Row) {
+  const key = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const expires = new Date(new Date(c.preferred_call_at).getTime() + 3 * 86_400_000).toISOString();
+  const { error } = await db.from("presenter_links").insert({ key_hash: await sha256(key), email, expires_at: expires });
+  if (error) {
+    console.error("team-session: could not create the sign-in link", error.message);
+    return null;
+  }
+  return `${APP_URL()}/go#k=${key}&c=${c.id}`;
+}
+
+/** Email every presenter (and Soufiane) that the session is confirmed, with a one-click link into it. */
+export async function alertTeamConfirmed(db: Db, c: Row) {
+  if (!c?.preferred_call_at) return;
+  const { data: rows } = await db.from("session_presenters").select("email");
+  const team = [...new Set([...(rows ?? []).map((r: { email: string }) => r.email.toLowerCase()), PRESENTER_CC().toLowerCase()])];
+  const malta = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Malta" }).format(
+    new Date(c.preferred_call_at),
+  );
+  const sessionPath = `/onlinesessions?candidate=${c.id}`;
+  for (const [i, to] of team.entries()) {
+    if (i > 0) await pause(700); // Resend rate limit
+    const open = (await sessionLink(db, to, c)) ?? `${APP_URL()}/login?next=${encodeURIComponent(sessionPath)}&email=${encodeURIComponent(to)}`;
+    await sendEmail({
+      to,
+      subject: `✅ Session confirmed: ${c.full_name} — ${malta} (Malta)`,
+      html: layout(
+        eyebrow("Online session confirmed") +
+          title(escape(`${c.full_name} is booked`)) +
+          para(`The online session is confirmed for <strong>${escape(malta)} (Malta time)</strong>. One click signs you in and opens this candidate's session, no code or password needed.`, true) +
+          actions(button(open, "▶ Open the online session"), c.meeting_url ? button(c.meeting_url, "Join Google Meet", "#14123a") : "") +
+          facts([
+            ["When", `${malta} (Malta)`],
+            ["Candidate", c.full_name],
+            ["Study path", PATHS[c.study_path] ?? c.study_path],
+            ["Course", c.desired_course],
+            ["Country", c.country],
+            ["Google Meet", c.meeting_url],
+          ]) +
+          para("This link is personal: please don't forward it. It works until 3 days after the session. You'll also get the usual reminder 10 minutes before.", true),
+        `${c.full_name}, ${malta}: open the online session`,
+        "en",
+        SITE,
+      ),
+    });
+  }
+}

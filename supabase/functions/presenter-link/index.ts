@@ -1,4 +1,4 @@
-// One-click sign-in for team members from a personal link (/loginnikki#k=<key>).
+// One-click sign-in for team members from a personal link (/loginnikki#k=<key>) or a session link (/go#k=<key>&c=<id>).
 //   POST { key }  →  { token_hash }   the page then calls supabase.auth.verifyOtp({ token_hash, type: "magiclink" })
 // The key is the secret (only its SHA-256 is stored in presenter_links). The link only works while
 // the email is still an admin or session presenter and the link is not revoked.
@@ -27,11 +27,12 @@ Deno.serve(async (req) => {
   });
   const { data: link } = await db
     .from("presenter_links")
-    .select("email")
+    .select("*")
     .eq("key_hash", await sha256(key))
     .is("revoked_at", null)
     .maybeSingle();
-  if (!link) return json({ error: "invalid" }, 403);
+  // Session links from the "session confirmed" email expire (expires_at); personal links like /loginnikki don't.
+  if (!link || (link.expires_at && new Date(link.expires_at).getTime() < Date.now())) return json({ error: "invalid" }, 403);
 
   const email = String(link.email).toLowerCase();
   const [{ data: admin }, { data: presenter }] = await Promise.all([
@@ -42,6 +43,6 @@ Deno.serve(async (req) => {
 
   const { data, error } = await db.auth.admin.generateLink({ type: "magiclink", email });
   if (error || !data?.properties?.hashed_token) return json({ error: "link" }, 500);
-  await db.from("presenter_links").update({ last_used_at: new Date().toISOString() }).eq("email", email);
-  return json({ token_hash: data.properties.hashed_token });
+  await db.from("presenter_links").update({ last_used_at: new Date().toISOString() }).eq("key_hash", link.key_hash);
+  return json({ token_hash: data.properties.hashed_token, email });
 });

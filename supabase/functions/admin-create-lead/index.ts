@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { actions, button, eyebrow, highlight, layout, para, title, escape, CANDIDATE_REPLY_TO } from "../_shared/email.ts";
 import { CALL_MINUTES, confirmedEmail, whenIn } from "../_shared/call.ts";
+import { alertTeamConfirmed } from "../_shared/team-session.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -239,6 +240,8 @@ Deno.serve(async (req) => {
       }),
     });
     if (!response.ok) return json({ error: "Lead was added, but the status email could not be sent", id: consultation.id }, 502);
+    // Booked with a confirmed time: the presenters get a one-click link into the online session.
+    if (meeting) await alertTeamConfirmed(db, consultation).catch((e) => console.error("admin-create-lead: team email failed", e));
 
     return json({ ok: true, id: consultation.id });
   } catch (error) {
