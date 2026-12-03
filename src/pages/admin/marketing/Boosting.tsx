@@ -44,6 +44,7 @@ const STATUS: Record<string, { label: string; style: string }> = {
   opened: { label: "Opened", style: "bg-violet-50 text-violet-700" },
   clicked: { label: "Clicked", style: "bg-amber-50 text-amber-700" },
   account_created: { label: "Account created ✓", style: "bg-emerald-50 text-emerald-700" },
+  booked: { label: "Booked ✓ (stopped)", style: "bg-emerald-50 text-emerald-700" },
   unsubscribed: { label: "Unsubscribed", style: "bg-slate-100 text-slate-500" },
   failed: { label: "Failed", style: "bg-red-50 text-red-700" },
   cancelled: { label: "Stopped", style: "bg-slate-100 text-slate-500" },
@@ -96,7 +97,7 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
     return {
       total: contacts.length,
       active: count("draft", "queued", "sending", "sent", "opened", "clicked"),
-      accounts: count("account_created"),
+      accounts: count("account_created", "booked"),
       stopped: count("unsubscribed", "failed", "cancelled"),
       emails: contacts.reduce((n, c) => n + (c.send_count || 0), 0),
     };
@@ -133,7 +134,7 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
         if (fin.error) return setError(fin.error.message);
         if (fin.data) {
           if (fin.data.error) setError(fin.data.error);
-          else setNotice(`${fin.data.added} new lead(s) added · ${fin.data.already} already in the list · ${fin.data.has_account} already have an account.`);
+          else setNotice(`${fin.data.added} new lead(s) added · ${fin.data.already} already in the list · ${fin.data.has_account} already have an account${fin.data.booked ? ` · ${fin.data.booked} already booked` : ""}.`);
           return;
         }
       }
@@ -190,6 +191,7 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
   if (!settings) return <Spinner />;
 
   const nextSend = (c: BoostContact) => {
+    if (c.status === "booked") return "Stopped: already booked";
     if (["account_created", "unsubscribed", "failed", "cancelled"].includes(c.status)) return "Stopped";
     if (!settings.active) return "Paused";
     if (c.status === "queued" || c.status === "sending" || c.status === "draft") return "Within minutes";
@@ -204,7 +206,7 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
         items={[
           { icon: Users, label: "Leads from the sheet", value: stats.total },
           { icon: Rocket, label: "Being boosted", value: stats.active, tone: "text-brand" },
-          { icon: CheckCircle2, label: "Accounts created", value: stats.accounts, tone: "text-emerald-600" },
+          { icon: CheckCircle2, label: "Accounts / booked", value: stats.accounts, tone: "text-emerald-600" },
           { icon: Send, label: "Emails sent", value: stats.emails },
           { icon: MailX, label: "Stopped", value: stats.stopped },
         ]}

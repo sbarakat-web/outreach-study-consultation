@@ -62,7 +62,7 @@ export function EmailMarketing() {
 
 // ------------------------------------------------------------ account invitations
 
-type MarketingStatus = "draft" | "queued" | "sending" | "sent" | "opened" | "clicked" | "account_created" | "unsubscribed" | "failed" | "cancelled";
+type MarketingStatus = "draft" | "queued" | "sending" | "sent" | "opened" | "clicked" | "account_created" | "booked" | "unsubscribed" | "failed" | "cancelled";
 interface Contact {
   id: string;
   full_name: string;
@@ -94,10 +94,11 @@ const statusStyle: Record<MarketingStatus, string> = {
   opened: "bg-violet-50 text-violet-700",
   clicked: "bg-amber-50 text-amber-700",
   account_created: "bg-emerald-50 text-emerald-700",
+  booked: "bg-emerald-50 text-emerald-700",
   failed: "bg-red-50 text-red-700",
   unsubscribed: "bg-slate-100 text-slate-600",
 };
-const statusLabel: Record<MarketingStatus, string> = { draft: "Draft", queued: "Scheduled", sending: "Sending", cancelled: "Cancelled", sent: "Sent", opened: "Opened", clicked: "Clicked", account_created: "Account created", unsubscribed: "Unsubscribed", failed: "Failed" };
+const statusLabel: Record<MarketingStatus, string> = { draft: "Draft", queued: "Scheduled", sending: "Sending", cancelled: "Cancelled", sent: "Sent", opened: "Opened", clicked: "Clicked", account_created: "Account created", booked: "Booked", unsubscribed: "Unsubscribed", failed: "Failed" };
 const formatDate = (value: string | null) => (value ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—");
 const journey = [
   { key: "sent", label: "Invite sent", icon: Send },
