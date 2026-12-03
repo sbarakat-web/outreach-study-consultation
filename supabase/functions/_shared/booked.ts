@@ -92,7 +92,7 @@ export function waitingEmail(c: Row, opts: { moved?: boolean } = {}) {
       ? `${first}, your free consultation has a new time — ${when.short}`
       : `${first}, your free consultation is confirmed — we're waiting for you! 🎓`,
     html: layout(
-      eyebrow(opts.moved ? "New time confirmed" : "Consultation confirmed") +
+      (opts.moved ? eyebrow("New time confirmed") : "") +
         title(`Hi ${escape(first)},`) +
         para(
           opts.moved
@@ -121,9 +121,8 @@ export function waitingEmail(c: Row, opts: { moved?: boolean } = {}) {
           ${li("If you can, upload your passport and latest certificate in your dashboard — it helps us give you precise advice")}
         </div>` +
         actions(button(`${APP_URL()}/dashboard`, "Open my dashboard", "#14123a")) +
-        `<p style="margin:0 0 16px;padding:12px 16px;border-radius:12px;background:#fff8e6;color:#7a5a00;text-align:center;font-size:14px"><strong>Need to change the time?</strong> No problem — just send us a <a href="https://wa.me/35699728213" style="color:#7a5a00;font-weight:bold">WhatsApp message</a> before the meeting at ${WHATSAPP}, and we'll find a new time together.</p>` +
         para("We're looking forward to speaking with you and helping you take the next step towards studying in Malta. 🇲🇹", true) +
-        para("Warm regards,<br><strong style=\"color:#14123a\">Soufiane &amp; the Outreach team</strong>", true),
+        para("Warm regards,<br><strong style=\"color:#14123a\">Outreach Recruitment - Study in Malta</strong>", true),
       `${when.main} — we're waiting for you`,
       "en",
       SITE,
