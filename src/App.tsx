@@ -56,7 +56,9 @@ export function App() {
         <Routes>
           <Route path="onlinesessions" element={<OnlineSessions />} />
           {/* Cinematic Study in Malta landing (in development): full-bleed, outside Layout. */}
-          <Route path="hero" element={<HeroLanding />} />
+          <Route path="study-in-malta" element={<HeroLanding />} />
+          {/* Old address: Vercel redirects it too (vercel.json); this covers in-app links. */}
+          <Route path="hero" element={<Navigate to="/study-in-malta" replace />} />
           <Route element={<Layout />}>
             <Route index element={<Apply />} />
             <Route path="login" element={<Login />} />

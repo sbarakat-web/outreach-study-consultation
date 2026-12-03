@@ -1,4 +1,16 @@
 {
+  "redirects": [
+    {
+      "source": "/hero",
+      "destination": "/study-in-malta",
+      "permanent": true
+    },
+    {
+      "source": "/hero/",
+      "destination": "/study-in-malta",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/onlinesessions",
