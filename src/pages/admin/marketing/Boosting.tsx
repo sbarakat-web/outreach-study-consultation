@@ -53,7 +53,7 @@ const FILTERS: { id: Filter; label: string; test: (c: BoostContact) => boolean }
   { id: "no_account", label: "No account yet", test: (c) => !hasAccount(c) },
   { id: "booked", label: "Booked", test: (c) => c.status === "booked" },
 ];
-const pct = (n: number, of: number) => (of ? ` (${Math.round((n / of) * 100)}%)` : "");
+const rate = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}% of leads emailed` : undefined);
 const isSheetUrl = (v: string) => /docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]+/.test(v);
 
 const STATUS: Record<string, { label: string; style: string }> = {
@@ -118,7 +118,6 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
     return {
       total: contacts.length,
       active: count("draft", "queued", "sending", "sent", "opened", "clicked"),
-      accounts: count("account_created", "booked"),
       stopped: count("unsubscribed", "failed", "cancelled"),
       emails: contacts.reduce((n, c) => n + (c.send_count || 0), 0),
       emailed: contacts.filter((c) => c.send_count > 0).length,
@@ -233,10 +232,10 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
         items={[
           { icon: Users, label: "Leads from the sheet", value: stats.total },
           { icon: Rocket, label: "Being boosted", value: stats.active, tone: "text-brand" },
-          { icon: CheckCircle2, label: `Accounts${pct(stats.withAccount, stats.emailed)}`, value: stats.withAccount, tone: "text-emerald-600" },
+          { icon: CheckCircle2, label: "Accounts created", value: stats.withAccount, sub: rate(stats.withAccount, stats.emailed), tone: "text-emerald-600", onClick: () => setFilter("account") },
           { icon: Send, label: "Emails sent", value: stats.emails },
-          { icon: Eye, label: `Opened${pct(stats.opened, stats.emailed)}`, value: stats.opened, tone: "text-violet-600" },
-          { icon: MousePointerClick, label: `Clicked${pct(stats.clicked, stats.emailed)}`, value: stats.clicked, tone: "text-amber-600" },
+          { icon: Eye, label: "Opened", value: stats.opened, sub: rate(stats.opened, stats.emailed), tone: "text-violet-600", onClick: () => setFilter("opened") },
+          { icon: MousePointerClick, label: "Clicked", value: stats.clicked, sub: rate(stats.clicked, stats.emailed), tone: "text-amber-600", onClick: () => setFilter("clicked") },
           { icon: MailX, label: "Stopped", value: stats.stopped },
         ]}
       />
