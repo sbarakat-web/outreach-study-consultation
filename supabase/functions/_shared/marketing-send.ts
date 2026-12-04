@@ -140,6 +140,7 @@ export function renderFor(
   prefToken: string,
   sendToken?: string,
   openUrl?: string,
+  clickUrl?: string,
 ) {
   const links = prefsLinks(prefToken);
   // Campaign sends: unsubscribes are attributed to the campaign too.
@@ -154,7 +155,11 @@ export function renderFor(
     links: {
       ...links,
       open: track ? `${track}&action=open` : openUrl,
-      wrap: track ? (u: string) => `${track}&action=click&u=${encodeURIComponent(u)}` : undefined,
+      wrap: track
+        ? (u: string) => `${track}&action=click&u=${encodeURIComponent(u)}`
+        : clickUrl
+          ? (u: string) => (u.startsWith(clickUrl) ? u : `${clickUrl}&u=${encodeURIComponent(u)}`)
+          : undefined,
     },
   });
   const filled = subject.replace(/\{(\w+)(?:\|([^}]*))?\}/g, (_w, k: string, fb?: string) => (vars[k]?.trim() ? vars[k] : fb ?? (k === "name" ? "there" : "")));

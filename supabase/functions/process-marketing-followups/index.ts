@@ -1,10 +1,11 @@
-// Scheduled every minute by pg_cron: queued CSV invitations, 24h invitation follow-ups and due
+// Scheduled every minute by pg_cron: queued CSV invitations, 24h invitation follow-ups (the
+// "Student story — King" template, or the built-in reminder if it is missing) and due
 // campaign emails (scheduled / local-morning sends). Every row is claimed before sending, so
 // overlapping runs never double-send.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { actions, button, escape, eyebrow, highlight, layout, para, title, CANDIDATE_REPLY_TO } from "../_shared/email.ts";
-import { processDueSends } from "../_shared/marketing-send.ts";
-import { processInviteQueue } from "../_shared/invite.ts";
+import { processDueSends, sendMail } from "../_shared/marketing-send.ts";
+import { FOLLOW_UP_TEMPLATE, processInviteQueue, renderInvite } from "../_shared/invite.ts";
 
 const env = (key: string) => Deno.env.get(key) ?? "";
 
@@ -24,11 +25,23 @@ Deno.serve(async () => {
   const { data: due, error } = await db.from("marketing_contacts").select("id, full_name, email, status, tracking_token").in("status", ["sent", "opened"]).eq("follow_up_count", 0).lte("next_follow_up_at", now).limit(100);
   if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { "Content-Type": "application/json" } });
 
+  // The second invitation email is a marketing template (editable in Templates); the built-in reminder
+  // below is only used if that template was deleted.
+  const { data: followUp } = await db.from("marketing_email_templates").select("*").eq("id", FOLLOW_UP_TEMPLATE).maybeSingle();
+
   let sent = 0;
   for (const contact of due ?? []) {
     const claimedAt = new Date().toISOString();
     const { data: claimed } = await db.from("marketing_contacts").update({ follow_up_count: 1, last_follow_up_at: claimedAt, next_follow_up_at: null }).eq("id", contact.id).eq("follow_up_count", 0).in("status", ["sent", "opened"]).select("id, status").maybeSingle();
     if (!claimed) continue;
+
+    if (followUp) {
+      const mail = await renderInvite(db, contact, followUp);
+      const result = await sendMail(contact.email, mail.subject, mail.html, mail.text, mail.unsubscribe);
+      if (result.ok) sent++;
+      await db.from("marketing_contacts").update(result.ok ? { provider_email_id: result.id ?? null, last_error: null } : { last_error: result.error ?? "Email could not be sent" }).eq("id", contact.id);
+      continue;
+    }
 
     const firstName = contact.full_name.split(/\s+/)[0];
     const clickUrl = `${env("SUPABASE_URL")}/functions/v1/marketing-track?token=${contact.tracking_token}&action=click`;

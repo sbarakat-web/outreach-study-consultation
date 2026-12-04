@@ -83,7 +83,12 @@ Deno.serve(async (req) => {
         )
         .eq("id", contact.id);
     }
-    if (action === "click") return Response.redirect(`${APP}/?email=${encodeURIComponent(contact?.email ?? "")}&source=email-invite`, 302);
+    if (action === "click") {
+      // Links other than the sign-up button (e.g. an Instagram reel) carry their target in u.
+      const target = url.searchParams.get("u") ?? "";
+      if (contact && /^https?:\/\//i.test(target)) return Response.redirect(target, 302);
+      return Response.redirect(`${APP}/?email=${encodeURIComponent(contact?.email ?? "")}&source=email-invite`, 302);
+    }
   }
   return new Response(pixel, { headers: { "Content-Type": "image/gif", "Cache-Control": "no-store, max-age=0" } });
 });

@@ -30,8 +30,9 @@ interface BoostContact {
 
 const SQL_URL = "https://github.com/sbarakat-web/outreach-study-consultation/raw/main/supabase/migrations/20261201160000_boosting.sql";
 const TEMPLATES_SQL_URL = "https://github.com/sbarakat-web/outreach-study-consultation/raw/main/supabase/migrations/20261202100000_boost_templates.sql";
-/** The rotating Boosting emails (see supabase/functions/_shared/invite.ts → boostTemplateId). */
-const BOOST_IDS = ["boost-1", "boost-2", "boost-3"];
+const STORY_SQL_URL = "https://github.com/sbarakat-web/outreach-study-consultation/raw/main/supabase/migrations/20261204150000_story_king_template.sql";
+/** The rotating Boosting emails, in order (see supabase/functions/_shared/invite.ts → BOOST_TEMPLATES). */
+const BOOST_IDS = ["boost-1", "story-king", "boost-2", "boost-3"];
 interface BoostTemplate {
   id: string;
   name: string | null;
@@ -96,7 +97,7 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
         .limit(2000),
       supabase.from("marketing_email_templates").select("id, name, subject").in("id", BOOST_IDS),
     ]);
-    setBoostTemplates(((t.data as BoostTemplate[]) ?? []).sort((a, b) => a.id.localeCompare(b.id)));
+    setBoostTemplates(((t.data as BoostTemplate[]) ?? []).sort((a, b) => BOOST_IDS.indexOf(a.id) - BOOST_IDS.indexOf(b.id)));
     if (s.error) {
       setMissing(true);
       setSettings(null);
@@ -255,7 +256,7 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
               </p>
               <p className="mt-1 max-w-2xl text-sm text-slate-600">
                 Every new lead added to your Google Sheet gets boosting email 1 (invitation to create an account). If they don't create an account, they get the next
-                email (2, then 3, then 1 again …) every <strong>{settings.interval_days} days</strong>. It stops automatically as soon as they create an account (or unsubscribe), and after at most{" "}
+                email (the King story, then 2, then 3, then 1 again …) every <strong>{settings.interval_days} days</strong>. It stops automatically as soon as they create an account (or unsubscribe), and after at most{" "}
                 <strong>{settings.max_sends} emails</strong>.
               </p>
             </div>
@@ -416,7 +417,7 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
 /** The three rotating Boosting emails, in sending order, each editable in Templates. */
 function BoostEmails({ templates, intervalDays, onEdit }: { templates: BoostTemplate[] | null; intervalDays: number; onEdit: (id: string) => void }) {
   if (!templates) return null;
-  if (templates.length < BOOST_IDS.length)
+  if (templates.filter((t) => t.id.startsWith("boost-")).length < 3)
     return (
       <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
         <p className="font-bold">Add the 3 Boosting email templates (one-time)</p>
@@ -441,14 +442,27 @@ function BoostEmails({ templates, intervalDays, onEdit }: { templates: BoostTemp
     );
   return (
     <div>
-      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">The 3 boosting emails (they rotate: 1 → 2 → 3 → 1 …)</p>
-      <ol className="mt-2 grid gap-2 md:grid-cols-3">
+      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">The {templates.length} boosting emails, in order (then back to the first)</p>
+      {!templates.some((t) => t.id === "story-king") && (
+        <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          The 2nd email “Student story — King” is not added yet: open{" "}
+          <a href={STORY_SQL_URL} target="_blank" rel="noreferrer" className="font-bold underline">
+            this SQL file
+          </a>
+          , copy it, paste it in the{" "}
+          <a href="https://supabase.com/dashboard/project/qkcdjqrtwzqflrrxdgqw/sql/new" target="_blank" rel="noreferrer" className="font-bold underline">
+            Supabase SQL editor
+          </a>{" "}
+          and click Run.
+        </p>
+      )}
+      <ol className="mt-2 grid gap-2 md:grid-cols-2 xl:grid-cols-4">
         {templates.map((t, i) => (
           <li key={t.id} className="flex flex-col rounded-lg border border-slate-200 p-3">
             <p className="text-[11px] font-bold uppercase tracking-wide text-brand">
               Email {i + 1} · {i === 0 ? "right away" : `after ${i * intervalDays} days`}
             </p>
-            <p className="mt-0.5 font-bold text-navy">{(t.name ?? "").replace(/^Boosting \d — /, "") || t.id}</p>
+            <p className="mt-0.5 font-bold text-navy">{(t.name ?? "").replace(/^Boosting \d — /, "").replace(/ \(Instagram reel\)$/, "") || t.id}</p>
             <p className="line-clamp-2 flex-1 text-xs text-slate-500">{t.subject}</p>
             <button onClick={() => onEdit(t.id)} className="mt-2 inline-flex items-center gap-1.5 self-start text-sm font-bold text-brand hover:underline">
               <Pencil className="h-3.5 w-3.5" /> Edit

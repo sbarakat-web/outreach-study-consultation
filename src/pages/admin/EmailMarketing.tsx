@@ -54,7 +54,7 @@ export function EmailMarketing() {
       {tab === "templates" && <Templates openId={openTemplate} onOpened={() => setOpenTemplate(null)} />}
       {tab === "library" && <Library />}
       {tab === "footer" && <FooterSettings />}
-      {tab === "invites" && <Invitations onEditTemplate={() => editTemplate("account-invite")} />}
+      {tab === "invites" && <Invitations onEditTemplate={editTemplate} />}
       {tab === "boosting" && <Boosting onEditTemplate={editTemplate} />}
     </div>
   );
@@ -115,7 +115,7 @@ function completedStep(contact: Contact) {
   return -1;
 }
 
-function Invitations({ onEditTemplate }: { onEditTemplate: () => void }) {
+function Invitations({ onEditTemplate }: { onEditTemplate: (id: string) => void }) {
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -185,11 +185,15 @@ function Invitations({ onEditTemplate }: { onEditTemplate: () => void }) {
             <div>
               <h2 className="text-lg font-black">{mode === "one" ? "Send one invitation" : "Invite many candidates"}</h2>
               <p className="text-xs text-slate-500">
-                Uses the “Account invite” template —{" "}
-                <button type="button" onClick={onEditTemplate} className="font-bold text-brand hover:underline">
-                  edit it in Templates
+                1st email: the “Account invite” template (
+                <button type="button" onClick={() => onEditTemplate("account-invite")} className="font-bold text-brand hover:underline">
+                  edit
                 </button>
-                . A reminder goes out after 24h if no account is created.
+                ). 24h later, if no account is created: “Student story — King” (
+                <button type="button" onClick={() => onEditTemplate("story-king")} className="font-bold text-brand hover:underline">
+                  edit
+                </button>
+                ).
               </p>
             </div>
           </div>
@@ -277,7 +281,7 @@ function Invitations({ onEditTemplate }: { onEditTemplate: () => void }) {
                             Sends {formatDate(contact.scheduled_at)}
                           </p>
                         ) : contact.follow_up_count > 0 ? (
-                          <p className="mt-1 font-semibold text-amber-700">24-hour reminder sent</p>
+                          <p className="mt-1 font-semibold text-amber-700">2nd email sent (King story)</p>
                         ) : contact.next_follow_up_at && contact.status !== "account_created" ? (
                           <p className="mt-1 inline-flex items-center gap-1 font-semibold text-slate-600">
                             <Clock3 className="h-3.5 w-3.5" />
