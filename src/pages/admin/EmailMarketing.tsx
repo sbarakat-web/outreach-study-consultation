@@ -9,6 +9,7 @@ import { Library } from "./marketing/Library";
 import { FooterSettings } from "./marketing/FooterSettings";
 import { BulkInvites, InviteQueue } from "./marketing/BulkInvites";
 import { Boosting } from "./marketing/Boosting";
+import { DailySends } from "./marketing/DailySends";
 
 const TABS = [
   { key: "campaigns", label: "Campaigns" },
@@ -17,6 +18,7 @@ const TABS = [
   { key: "footer", label: "Footer" },
   { key: "invites", label: "Account invitations" },
   { key: "boosting", label: "Boosting" },
+  { key: "daily", label: "Daily sends" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -56,6 +58,7 @@ export function EmailMarketing() {
       {tab === "footer" && <FooterSettings />}
       {tab === "invites" && <Invitations onEditTemplate={editTemplate} />}
       {tab === "boosting" && <Boosting onEditTemplate={editTemplate} />}
+      {tab === "daily" && <DailySends onEditTemplate={editTemplate} />}
     </div>
   );
 }

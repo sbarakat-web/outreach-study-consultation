@@ -198,7 +198,8 @@ export async function processDueSends(db: Db, limit = 200) {
       continue;
     }
     const { data: c } = s.consultation_id ? await db.from("consultations").select("*").eq("id", s.consultation_id).maybeSingle() : { data: null };
-    const vars = await varsFor(db, c, advisors);
+    // Daily sends to invitation contacts have no lead: their first name is stored on the send.
+    const vars = c ? await varsFor(db, c, advisors) : s.full_name ? { name: String(s.full_name).split(/\s+/)[0] } : {};
     const token = pref?.token ?? (await prefsToken(db, s.email));
     const mail = renderFor(template, s.variant === "b" && camp.subject_b ? camp.subject_b : camp.subject_a, settings, vars as Record<string, string>, token, s.token);
     const r = await sendMail(s.email, mail.subject, mail.html, mail.text, mail.unsubscribe);
