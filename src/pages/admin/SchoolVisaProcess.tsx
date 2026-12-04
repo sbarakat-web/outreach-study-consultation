@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Columns3, GripVertical, Mail, Phone, Plus, Save, School, Table2, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Columns3, GripVertical, Mail, Phone, Plus, Save, School, Table2, Trash2, UserPlus, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { STATUSES as LEAD_STATUSES } from "../../lib/options";
+import type { Status as LeadStatus } from "../../lib/types";
 import { supabase } from "../../lib/supabase";
 import { Alert, Button, Card, Spinner } from "../../components/ui";
 import { PageTitle } from "../../components/dash";
@@ -49,6 +52,7 @@ export function SchoolVisaProcess() {
   const [rows, setRows] = useState<ProcessRow[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
+  const [moved, setMoved] = useState<{ id: string; name: string; already?: boolean } | null>(null);
   const [view, setView] = useState<"board" | "table">(() => {
     try {
       return localStorage.getItem(VIEW_KEY) === "table" ? "table" : "board";
@@ -93,6 +97,28 @@ export function SchoolVisaProcess() {
     const { error } = await supabase.from("consultations").update(changes).eq("id", row.id);
     if (error) setError(error.message);
     else load();
+  };
+
+  // Move a candidate out of School / Visa Process into the main Leads list, with the lead status chosen.
+  // From then on they are a normal lead (emails, reminders, booking invitations apply). Comment and number are kept.
+  const moveToLeads = async (row: ProcessRow, status: LeadStatus) => {
+    setError("");
+    setMoved(null);
+    const label = LEAD_STATUSES.find((s) => s.value === status)?.label ?? status;
+    if (!window.confirm(`Move ${row.full_name} to Leads as "${label}"?\n\nThey will leave School / Visa Process and become a normal lead, so the app can email them (reminders, booking invitations).`)) return;
+    const { data: same } = await supabase.from("consultations").select("id, tracking").eq("email", row.email.trim().toLowerCase()).limit(20);
+    const existing = ((same as { id: string; tracking: Record<string, string> | null }[]) ?? []).find((r) => r.id !== row.id && r.tracking?.source !== SOURCE);
+    if (existing) {
+      setMoved({ id: existing.id, name: row.full_name, already: true });
+      return;
+    }
+    const { error } = await supabase
+      .from("consultations")
+      .update({ status, tracking: { ...row.tracking, source: "admin", moved_from: SOURCE, moved_from_school_at: new Date().toISOString() } })
+      .eq("id", row.id);
+    if (error) return setError(error.code === "23505" ? `${row.email} is already in Leads.` : error.message);
+    setMoved({ id: row.id, name: row.full_name });
+    load();
   };
 
   const remove = async (row: ProcessRow) => {
@@ -140,6 +166,14 @@ export function SchoolVisaProcess() {
       </div>
 
       {error && <Alert>{error}</Alert>}
+      {moved && (
+        <Alert tone={moved.already ? "info" : "success"}>
+          {moved.already ? `${moved.name} already has a lead with this email, so nothing was moved.` : `${moved.name} is now in Leads.`}{" "}
+          <Link to={`/admin?lead=${moved.id}`} className="font-bold underline">
+            Open the lead
+          </Link>
+        </Alert>
+      )}
       {adding && <AddApplication onClose={() => setAdding(false)} onAdded={() => { setAdding(false); load(); }} />}
 
       {!rows ? (
@@ -153,7 +187,7 @@ export function SchoolVisaProcess() {
           </div>
         </Card>
       ) : view === "board" ? (
-        <ProcessBoard rows={rows} onUpdate={update} onRemove={remove} />
+        <ProcessBoard rows={rows} onUpdate={update} onRemove={remove} onMoveToLeads={moveToLeads} />
       ) : (
         <Card>
           <div className="overflow-x-auto">
@@ -166,12 +200,12 @@ export function SchoolVisaProcess() {
                   <th className="px-3 py-2.5">Number</th>
                   <th className="px-3 py-2.5">Status</th>
                   <th className="px-3 py-2.5">Comment</th>
-                  <th className="w-9 px-1 py-2.5"><span className="sr-only">Actions</span></th>
+                  <th className="px-2 py-2.5">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((row) => (
-                  <ProcessTableRow key={row.id} row={row} onUpdate={update} onRemove={remove} />
+                  <ProcessTableRow key={row.id} row={row} onUpdate={update} onRemove={remove} onMoveToLeads={moveToLeads} />
                 ))}
               </tbody>
             </table>
@@ -182,7 +216,7 @@ export function SchoolVisaProcess() {
   );
 }
 
-function ProcessTableRow({ row, onUpdate, onRemove }: { row: ProcessRow; onUpdate: (row: ProcessRow, fields: { status?: ProcessStatus; comment?: string; phone?: string }) => Promise<void>; onRemove: (row: ProcessRow) => void }) {
+function ProcessTableRow({ row, onUpdate, onRemove, onMoveToLeads }: { row: ProcessRow; onUpdate: (row: ProcessRow, fields: { status?: ProcessStatus; comment?: string; phone?: string }) => Promise<void>; onRemove: (row: ProcessRow) => void; onMoveToLeads: MoveFn }) {
   const [comment, setComment] = useState(row.admin_notes ?? "");
   const [phone, setPhone] = useState(row.whatsapp ?? "");
   const [saving, setSaving] = useState(false);
@@ -220,10 +254,13 @@ function ProcessTableRow({ row, onUpdate, onRemove }: { row: ProcessRow; onUpdat
         </div>
         <p className="mt-1 whitespace-nowrap text-[9px] text-slate-400">Last updated: {updatedLabel(row.tracking.school_comment_updated_at || row.updated_at)}</p>
       </td>
-      <td className="px-1 py-3">
+      <td className="px-2 py-3">
+        <div className="flex items-center gap-1">
+        <MoveToLeads row={row} onMove={onMoveToLeads} />
         <button type="button" aria-label={`Remove ${row.full_name}`} onClick={() => onRemove(row)} className="rounded-full p-1.5 text-slate-400 hover:bg-red-50 hover:text-brand-red">
           <Trash2 className="h-4 w-4" />
         </button>
+        </div>
       </td>
     </tr>
   );
@@ -272,9 +309,34 @@ function AddApplication({ onClose, onAdded }: { onClose: () => void; onAdded: ()
 }
 
 type UpdateFn = (row: ProcessRow, fields: { status?: ProcessStatus; comment?: string; phone?: string }) => Promise<void>;
+type MoveFn = (row: ProcessRow, status: LeadStatus) => void;
+
+/** "Move to Leads…": pick the lead status; the page confirms before moving. */
+function MoveToLeads({ row, onMove, compact = false }: { row: ProcessRow; onMove: MoveFn; compact?: boolean }) {
+  return (
+    <label className={`relative inline-flex items-center gap-1 rounded-full bg-navy font-bold text-white hover:bg-navy/90 ${compact ? "px-2 py-1 text-[11px]" : "px-2.5 py-1.5 text-xs"}`}>
+      <UserPlus className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} aria-hidden />
+      <span className="whitespace-nowrap">To Leads</span>
+      <select
+        aria-label={`Move ${row.full_name} to Leads`}
+        title="Move to the main Leads list"
+        value=""
+        onChange={(e) => e.target.value && onMove(row, e.target.value as LeadStatus)}
+        className="absolute inset-0 cursor-pointer opacity-0"
+      >
+        <option value="">Move to Leads as…</option>
+        {LEAD_STATUSES.map((s) => (
+          <option key={s.value} value={s.value}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 /** Board: one column per step. Drag a card to another column, or use Back / Next / Move to. */
-function ProcessBoard({ rows, onUpdate, onRemove }: { rows: ProcessRow[]; onUpdate: UpdateFn; onRemove: (row: ProcessRow) => void }) {
+function ProcessBoard({ rows, onUpdate, onRemove, onMoveToLeads }: { rows: ProcessRow[]; onUpdate: UpdateFn; onRemove: (row: ProcessRow) => void; onMoveToLeads: MoveFn }) {
   const [over, setOver] = useState<ProcessStatus | null>(null);
   const move = (id: string, status: ProcessStatus) => {
     const row = rows.find((r) => r.id === id);
@@ -326,7 +388,7 @@ function ProcessBoard({ rows, onUpdate, onRemove }: { rows: ProcessRow[]; onUpda
                 <p className="mb-2 px-1 text-[11px] text-slate-500">{col.hint}</p>
                 <ul className="flex-1 space-y-2">
                   {items.map((row) => (
-                    <ProcessCard key={row.id} row={row} onMove={(s) => onUpdate(row, { status: s })} onUpdate={onUpdate} onRemove={onRemove} />
+                    <ProcessCard key={row.id} row={row} onMove={(s) => onUpdate(row, { status: s })} onUpdate={onUpdate} onRemove={onRemove} onMoveToLeads={onMoveToLeads} />
                   ))}
                   {items.length === 0 && <li className="rounded-2xl border-2 border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-400">Drop a card here</li>}
                 </ul>
@@ -339,7 +401,7 @@ function ProcessBoard({ rows, onUpdate, onRemove }: { rows: ProcessRow[]; onUpda
   );
 }
 
-function ProcessCard({ row, onMove, onUpdate, onRemove }: { row: ProcessRow; onMove: (s: ProcessStatus) => void; onUpdate: UpdateFn; onRemove: (row: ProcessRow) => void }) {
+function ProcessCard({ row, onMove, onUpdate, onRemove, onMoveToLeads }: { row: ProcessRow; onMove: (s: ProcessStatus) => void; onUpdate: UpdateFn; onRemove: (row: ProcessRow) => void; onMoveToLeads: MoveFn }) {
   const status = statusOf(row);
   const step = PATH.indexOf(status);
   const prev = step > 0 ? PATH[step - 1] : status === "not_approved" ? "reviewing" : null;
@@ -430,7 +492,10 @@ function ProcessCard({ row, onMove, onUpdate, onRemove }: { row: ProcessRow; onM
           <Trash2 className="h-3.5 w-3.5" />
         </button>
       </div>
-      <p className="mt-1.5 text-[9px] text-slate-400">Updated {updatedLabel(row.tracking.school_comment_updated_at || row.updated_at)}</p>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <p className="text-[9px] text-slate-400">Updated {updatedLabel(row.tracking.school_comment_updated_at || row.updated_at)}</p>
+        <MoveToLeads row={row} onMove={onMoveToLeads} compact />
+      </div>
     </li>
   );
 }

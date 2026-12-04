@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock3, FileSpreadsheet, MailX, Pause, Pencil, Play, RefreshCw, Rocket, Save, Send, Users } from "lucide-react";
+import { CheckCircle2, Clock3, Eye, FileSpreadsheet, MailX, MousePointerClick, Pause, Pencil, Play, RefreshCw, Rocket, Save, Send, Users } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 import { Alert, Button, Card, Spinner } from "../../../components/ui";
 import { StatStrip } from "../../../components/dash";
@@ -21,6 +21,10 @@ interface BoostContact {
   last_sent_at: string | null;
   scheduled_at: string | null;
   account_created_at: string | null;
+  open_count: number;
+  click_count: number;
+  last_opened_at: string | null;
+  last_clicked_at: string | null;
   created_at: string;
 }
 
@@ -34,6 +38,22 @@ interface BoostTemplate {
   subject: string;
 }
 const fmt = (v: string | null) => (v ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(v)) : "—");
+/** A click means the email was opened too, even if the image (open pixel) was blocked. */
+const hasOpened = (c: BoostContact) => c.open_count > 0 || c.click_count > 0;
+const hasClicked = (c: BoostContact) => c.click_count > 0;
+const hasAccount = (c: BoostContact) => !!c.account_created_at || c.status === "account_created";
+
+type Filter = "all" | "opened" | "not_opened" | "clicked" | "account" | "no_account" | "booked";
+const FILTERS: { id: Filter; label: string; test: (c: BoostContact) => boolean }[] = [
+  { id: "all", label: "All", test: () => true },
+  { id: "opened", label: "Opened", test: hasOpened },
+  { id: "not_opened", label: "Not opened", test: (c) => c.send_count > 0 && !hasOpened(c) },
+  { id: "clicked", label: "Clicked", test: hasClicked },
+  { id: "account", label: "Account created", test: hasAccount },
+  { id: "no_account", label: "No account yet", test: (c) => !hasAccount(c) },
+  { id: "booked", label: "Booked", test: (c) => c.status === "booked" },
+];
+const pct = (n: number, of: number) => (of ? ` (${Math.round((n / of) * 100)}%)` : "");
 const isSheetUrl = (v: string) => /docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]+/.test(v);
 
 const STATUS: Record<string, { label: string; style: string }> = {
@@ -63,13 +83,14 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<"" | "save" | "sync" | "toggle">("");
+  const [filter, setFilter] = useState<Filter>("all");
 
   const load = useCallback(async () => {
     const [s, c, t] = await Promise.all([
       supabase.from("boost_settings").select("sheet_url, active, interval_days, max_sends, last_sync_at, last_sync_result").maybeSingle(),
       supabase
         .from("marketing_contacts")
-        .select("id, full_name, email, status, send_count, last_sent_at, scheduled_at, account_created_at, created_at")
+        .select("id, full_name, email, status, send_count, last_sent_at, scheduled_at, account_created_at, open_count, click_count, last_opened_at, last_clicked_at, created_at")
         .eq("boost", true)
         .order("created_at", { ascending: false })
         .limit(2000),
@@ -100,6 +121,10 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
       accounts: count("account_created", "booked"),
       stopped: count("unsubscribed", "failed", "cancelled"),
       emails: contacts.reduce((n, c) => n + (c.send_count || 0), 0),
+      emailed: contacts.filter((c) => c.send_count > 0).length,
+      opened: contacts.filter(hasOpened).length,
+      clicked: contacts.filter(hasClicked).length,
+      withAccount: contacts.filter(hasAccount).length,
     };
   }, [contacts]);
 
@@ -190,6 +215,8 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
     );
   if (!settings) return <Spinner />;
 
+  const visible = contacts.filter((FILTERS.find((f) => f.id === filter) ?? FILTERS[0]).test);
+
   const nextSend = (c: BoostContact) => {
     if (c.status === "booked") return "Stopped: already booked";
     if (["account_created", "unsubscribed", "failed", "cancelled"].includes(c.status)) return "Stopped";
@@ -206,8 +233,10 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
         items={[
           { icon: Users, label: "Leads from the sheet", value: stats.total },
           { icon: Rocket, label: "Being boosted", value: stats.active, tone: "text-brand" },
-          { icon: CheckCircle2, label: "Accounts / booked", value: stats.accounts, tone: "text-emerald-600" },
+          { icon: CheckCircle2, label: `Accounts${pct(stats.withAccount, stats.emailed)}`, value: stats.withAccount, tone: "text-emerald-600" },
           { icon: Send, label: "Emails sent", value: stats.emails },
+          { icon: Eye, label: `Opened${pct(stats.opened, stats.emailed)}`, value: stats.opened, tone: "text-violet-600" },
+          { icon: MousePointerClick, label: `Clicked${pct(stats.clicked, stats.emailed)}`, value: stats.clicked, tone: "text-amber-600" },
           { icon: MailX, label: "Stopped", value: stats.stopped },
         ]}
       />
@@ -303,26 +332,44 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
       </Card>
 
       <Card>
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
+          {FILTERS.map((f) => {
+            const n = contacts.filter(f.test).length;
+            return (
+              <button
+                key={f.id}
+                onClick={() => setFilter(f.id)}
+                className={`rounded-full px-3 py-1 text-xs font-bold ${filter === f.id ? "bg-navy text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+              >
+                {f.label} · {n}
+              </button>
+            );
+          })}
+          <span className="ml-auto text-[11px] text-slate-400">Opens can be under- or over-counted (blocked images, Apple Mail privacy); clicks are reliable.</span>
+        </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[960px] text-left text-sm">
             <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3">Lead</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Emails sent</th>
+                <th className="px-4 py-3">Opened</th>
+                <th className="px-4 py-3">Clicked</th>
+                <th className="px-4 py-3">Account</th>
                 <th className="px-4 py-3">Last email</th>
                 <th className="px-4 py-3">Next email</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {contacts.length === 0 ? (
+              {visible.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
-                    No leads yet. Link your sheet and click “Check the sheet now”.
+                  <td colSpan={8} className="px-4 py-10 text-center text-slate-500">
+                    {contacts.length === 0 ? "No leads yet. Link your sheet and click “Check the sheet now”." : "No leads match this filter."}
                   </td>
                 </tr>
               ) : (
-                contacts.map((c) => {
+                visible.map((c) => {
                   const st = STATUS[c.status] ?? { label: c.status, style: "bg-slate-100 text-slate-600" };
                   return (
                     <tr key={c.id}>
@@ -335,6 +382,23 @@ export function Boosting({ onEditTemplate }: { onEditTemplate: (id: string) => v
                       </td>
                       <td className="px-4 py-3 font-semibold">
                         {c.send_count} / {settings.max_sends}
+                      </td>
+                      <td className="px-4 py-3">
+                        <Seen yes={hasOpened(c)} count={c.open_count || (hasClicked(c) ? 1 : 0)} at={c.last_opened_at ?? c.last_clicked_at} tone="text-violet-700" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <Seen yes={hasClicked(c)} count={c.click_count} at={c.last_clicked_at} tone="text-amber-700" />
+                      </td>
+                      <td className="px-4 py-3">
+                        {hasAccount(c) ? (
+                          <span className="font-bold text-emerald-700">
+                            ✓ Yes<span className="block text-xs font-normal text-slate-500">{fmt(c.account_created_at)}</span>
+                          </span>
+                        ) : c.status === "booked" ? (
+                          <span className="text-slate-600">No · booked</span>
+                        ) : (
+                          <span className="text-slate-400">No</span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-slate-600">{fmt(c.last_sent_at)}</td>
                       <td className="px-4 py-3 text-slate-600">{nextSend(c)}</td>
@@ -394,5 +458,16 @@ function BoostEmails({ templates, intervalDays, onEdit }: { templates: BoostTemp
         ))}
       </ol>
     </div>
+  );
+}
+
+/** "✓ 3× · 4 Dec 2026, 10:12" or "—". */
+function Seen({ yes, count, at, tone }: { yes: boolean; count: number; at: string | null; tone: string }) {
+  if (!yes) return <span className="text-slate-400">—</span>;
+  return (
+    <span className={`font-bold ${tone}`}>
+      ✓ {count > 1 ? `${count}×` : "Yes"}
+      <span className="block text-xs font-normal text-slate-500">{fmt(at)}</span>
+    </span>
   );
 }
