@@ -25,6 +25,7 @@ import { BookingReminderButton, CallPanel, PickAnotherButton } from "./CallPanel
 import { ReminderEditor } from "./ReminderEditor";
 import { CoursePicker } from "./CoursePicker";
 import { AskToConfirm } from "./AskToConfirm";
+import { CommentHistory } from "./CommentHistory";
 import { readEnrolment } from "../OnlineEnrolment";
 import { candidateTime, cleanMeetLink, confirmWithMeet, googleApi, maltaTime, needsBooking, notifyCandidate, waitingWhatsApp } from "./calls";
 import { SessionPanel, sessionHref } from "./SessionPanel";
@@ -1103,7 +1104,12 @@ function Detail({ c, all, onClose, onSaved, onNext }: { c: Row; all: Row[]; onCl
             </div>
           )}
 
-          {tab === "comments" && <NotesEditor key={c.id} c={c} onSave={(text) => quickUpdate({ admin_notes: text || null })} />}
+          {tab === "comments" && (
+            <>
+              <NotesEditor key={c.id} c={c} onSave={(text) => quickUpdate({ admin_notes: text || null })} />
+              <CommentHistory key={`history-${c.id}`} consultationId={c.id} current={c.admin_notes} />
+            </>
+          )}
 
           {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         </div>
