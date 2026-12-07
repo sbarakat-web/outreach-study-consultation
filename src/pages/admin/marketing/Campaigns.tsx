@@ -70,7 +70,8 @@ export function Campaigns() {
       supabase.from("marketing_sends").select("campaign_id, variant, status, opened_at, clicked_at, unsubscribed_at, email"),
       supabase.from("consultations").select("email, user_id"),
     ]);
-    setCampaigns((c.data as Campaign[]) ?? []);
+    // Single "please confirm your appointment" emails from a lead are not campaigns.
+    setCampaigns(((c.data as (Campaign & { segment?: { kind?: string } | null })[]) ?? []).filter((x) => x.segment?.kind !== "ask_confirm"));
     setSends((s.data as SendRow[]) ?? []);
     setAccounts(new Set(((users.data ?? []) as { email: string; user_id: string | null }[]).filter((u) => u.user_id).map((u) => u.email)));
   }, []);
