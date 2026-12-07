@@ -24,6 +24,7 @@ import { ENGLISH_COURSES } from "../sessions/data";
 import { BookingReminderButton, CallPanel, PickAnotherButton } from "./CallPanel";
 import { ReminderEditor } from "./ReminderEditor";
 import { CoursePicker } from "./CoursePicker";
+import { AskToConfirm } from "./AskToConfirm";
 import { readEnrolment } from "../OnlineEnrolment";
 import { candidateTime, cleanMeetLink, confirmWithMeet, googleApi, maltaTime, needsBooking, notifyCandidate, waitingWhatsApp } from "./calls";
 import { SessionPanel, sessionHref } from "./SessionPanel";
@@ -1017,6 +1018,7 @@ function Detail({ c, all, onClose, onSaved, onNext }: { c: Row; all: Row[]; onCl
         </div>
 
         <div className="space-y-6 px-6 py-5" role="tabpanel">
+          {awaiting && (tab === "call" || tab === "confirmation") && <AskToConfirm key={c.id} c={c} at={(c.preferred_call_at ?? c.requested_call_times[0])!} onSent={onSaved} />}
           {tab === "call" && (
             <>
               {callStage(c) === "confirmed" && <AttendanceBox c={c} onSave={quickUpdate} />}

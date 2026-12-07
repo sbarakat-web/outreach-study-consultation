@@ -3,6 +3,8 @@
 //   { type: "rebook", consultationId }            missed session → pick a new time
 //   { type: "missed-call", consultationId, subject, message }  we missed the call: apology written/previewed
 //                                                  by the presenter, button to choose a new time on the dashboard
+//   { type: "ask-confirm", consultationId, at, subject, message }  call awaiting confirmation: ask the candidate to
+//                                                  reply that the time works (text previewed by the sender)
 //   { type: "booking-link", consultationId }      send the real Google booking page for the call
 //   { type: "suggest-time", consultationId, at }  propose a time; the candidate accepts with one click
 //   { type: "hold", consultationId, at }          time agreed with the candidate: hold it as awaiting confirmation
@@ -116,6 +118,22 @@ Deno.serve(async (req) => {
       "Choose a new date and time for your free call",
     );
     wa = "";
+  } else if (type === "ask-confirm") {
+    const held = c.preferred_call_at ?? c.requested_call_times?.[0] ?? null;
+    if (c.call_status === "confirmed") return json({ error: "This call is already confirmed." }, 409);
+    if (!held || new Date(held).getTime() !== new Date(at).getTime()) return json({ error: "The call time has changed — check the new time and send again." }, 409);
+    const subj = String(customSubject ?? "").trim().slice(0, 200);
+    const body = String(customMessage ?? "").trim().slice(0, 5000);
+    if (!subj || !body) return json({ error: "Subject and message are required" }, 400);
+    subject = subj;
+    html = layout(
+      body
+        .split(/\n{2,}/)
+        .map((p) => (p.startsWith("📅") ? highlight(`<strong>${escape(p).replace(/\n/g, "<br>")}</strong>`) : para(escape(p).replace(/\n/g, "<br>"))))
+        .join(""),
+      "Please reply to confirm your appointment time",
+    );
+    wa = body;
   } else if (type === "booking-link") {
     const asked = c.requested_call_times?.[0] ? whenIn(c.requested_call_times[0], tz).main : null;
     subject = `${first}, book your free call with Outreach`;
@@ -278,6 +296,10 @@ Deno.serve(async (req) => {
 
   const sent = await sendEmail({ to: c.email, ...(cc && cc !== c.email ? { cc } : {}), subject, html });
   if (sent !== "sent") console.error(`notify ${type}: email to ${c.email} failed: ${sent}`);
+  if (type === "ask-confirm" && sent === "sent") {
+    const { data: row } = await db.from("consultations").select("tracking").eq("id", c.id).single();
+    await db.from("consultations").update({ tracking: { ...(row?.tracking ?? {}), confirm_asked_at: new Date().toISOString(), confirm_asked_by: email } }).eq("id", c.id);
+  }
   // Reminders keep the email result, so the lists can show whether it really went out.
   if (type === "booking-reminder") {
     const { data: row } = await db.from("consultations").select("tracking").eq("id", c.id).single();

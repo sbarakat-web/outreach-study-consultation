@@ -39,7 +39,7 @@ export const googleApi = (action: string, body: Record<string, unknown> = {}) =>
   supabase.functions.invoke("google-calendar", { body: { action, ...body } });
 
 export const notifyCandidate = (
-  type: "call-confirmed" | "rebook" | "booking-link" | "suggest-time" | "hold" | "confirm" | "pick-another" | "cancel-appointment" | "booking-reminder" | "reinvite" | "missed-call",
+  type: "call-confirmed" | "rebook" | "booking-link" | "suggest-time" | "hold" | "confirm" | "pick-another" | "cancel-appointment" | "booking-reminder" | "reinvite" | "missed-call" | "ask-confirm",
   consultationId: string,
   at?: string,
   extra: Record<string, unknown> = {},
