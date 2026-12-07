@@ -1106,7 +1106,7 @@ function Detail({ c, all, onClose, onSaved, onNext }: { c: Row; all: Row[]; onCl
 
           {tab === "comments" && (
             <>
-              <NotesEditor key={c.id} c={c} onSave={(text) => quickUpdate({ admin_notes: text || null })} />
+              <NotesEditor key={c.id} c={c} onSaved={onSaved} />
               <CommentHistory key={`history-${c.id}`} consultationId={c.id} current={c.admin_notes} />
             </>
           )}
@@ -1118,35 +1118,76 @@ function Detail({ c, all, onClose, onSaved, onNext }: { c: Row; all: Row[]; onCl
   );
 }
 
-/** Staff comments on the lead (admin_notes), shared with the Documents received table. */
-function NotesEditor({ c, onSave }: { c: Row; onSave: (text: string) => Promise<void> }) {
-  const [text, setText] = useState(c.admin_notes ?? "");
+/**
+ * Staff comments on the lead (admin_notes, shared with the tables). The box is always empty: each save adds a new
+ * comment below the earlier ones, which the history lists separately. Earlier text is only changed via "Edit".
+ */
+function NotesEditor({ c, onSaved }: { c: Row; onSaved: () => void }) {
+  const [text, setText] = useState("");
+  const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const dirty = text.trim() !== (c.admin_notes ?? "").trim();
+  const [error, setError] = useState("");
+  const existing = c.admin_notes ?? "";
+  const canSave = editing ? text.trim() !== existing.trim() : !!text.trim();
+
+  const switchTo = (edit: boolean) => {
+    setEditing(edit);
+    setText(edit ? existing : "");
+    setError("");
+  };
   const save = async () => {
+    if (!canSave || saving) return;
     setSaving(true);
-    await onSave(text.trim());
+    setError("");
+    let value = text.trim();
+    if (!editing) {
+      // Add to the latest saved text, so a colleague's comment written meanwhile is kept.
+      const { data, error } = await supabase.from("consultations").select("admin_notes").eq("id", c.id).single();
+      if (error) {
+        setSaving(false);
+        return setError(error.message);
+      }
+      if (data.admin_notes?.trim()) value = `${data.admin_notes}\n\n${value}`;
+    }
+    const { error } = await supabase.from("consultations").update({ admin_notes: value || null }).eq("id", c.id);
     setSaving(false);
+    if (error) return setError(error.message); // the text stays in the box
+    setText("");
+    setEditing(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
+    onSaved();
   };
+
   return (
     <div className="space-y-2">
-      <label htmlFor="lead-notes" className="label">Comments for the team</label>
+      <label htmlFor="lead-notes" className="label">{editing ? "Edit earlier comments" : "Add a new comment"}</label>
       <textarea
         id="lead-notes"
-        className="field min-h-48"
+        className={`field ${editing ? "min-h-48" : "min-h-28"}`}
         placeholder="Call outcome, what the candidate needs, next steps…"
         value={text}
+        disabled={saving}
         onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
+        }}
       />
-      <div className="flex items-center gap-3">
-        <Button onClick={save} loading={saving} disabled={!dirty}>
-          Save comment
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={save} loading={saving} disabled={!canSave}>
+          {editing ? "Save changes" : "Add comment"}
         </Button>
+        {editing ? (
+          <button type="button" disabled={saving} onClick={() => switchTo(false)} className="text-sm font-bold text-slate-500 hover:text-navy">Cancel</button>
+        ) : (
+          existing.trim() && !text.trim() && (
+            <button type="button" disabled={saving} onClick={() => switchTo(true)} className="text-sm font-bold text-slate-500 hover:text-navy">Edit earlier comments</button>
+          )
+        )}
         {saved && <span className="flex items-center gap-1 text-sm font-bold text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Saved</span>}
       </div>
+      {error && <Alert>{error}</Alert>}
     </div>
   );
 }
