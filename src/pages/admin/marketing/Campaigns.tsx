@@ -76,7 +76,9 @@ export function Campaigns() {
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [sends, setSends] = useState<SendRow[]>([]);
   const [accounts, setAccounts] = useState<Set<string>>(new Set());
-  const [creating, setCreating] = useState(false);
+  // Direct link: ?tab=campaigns&new=1&template=<template id> opens the form with that template chosen.
+  const [linked] = useState(() => new URLSearchParams(window.location.search));
+  const [creating, setCreating] = useState(linked.get("new") === "1");
   const [msg, setMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -107,6 +109,7 @@ export function Campaigns() {
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       {creating ? (
         <NewCampaign
+          initialTemplate={linked.get("template") ?? ""}
           onClose={() => setCreating(false)}
           onDone={(text) => {
             setCreating(false);
@@ -344,11 +347,11 @@ function Bars({ items }: { items: { label: string; value: number; of: number; ba
   );
 }
 
-function NewCampaign({ onClose, onDone }: { onClose: () => void; onDone: (msg: string) => void }) {
+function NewCampaign({ initialTemplate = "", onClose, onDone }: { initialTemplate?: string; onClose: () => void; onDone: (msg: string) => void }) {
   const { templates } = useTemplates();
   const [settings, setSettings] = useState<MarketingSettings | null>(null);
   const [name, setName] = useState("");
-  const [templateId, setTemplateId] = useState("");
+  const [templateId, setTemplateId] = useState(initialTemplate);
   const [subjectA, setSubjectA] = useState("");
   const [abTest, setAbTest] = useState(false);
   const [subjectB, setSubjectB] = useState("");
