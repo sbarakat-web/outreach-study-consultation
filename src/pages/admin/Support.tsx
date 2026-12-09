@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, ExternalLink, Inbox, MessagesSquare, RotateCcw, Search, Send } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { SUPPORT_SQL_URL, chatTime, teamPhoto, type SupportMessage, type SupportThread } from "../../lib/support";
-import { Alert, Card, Spinner } from "../../components/ui";
+import { Card, Spinner } from "../../components/ui";
 
 type Row = SupportThread & { consultations: { full_name: string; email: string; country: string | null; whatsapp: string | null } | null };
 type Filter = "open" | "unread" | "closed" | "all";
@@ -66,12 +66,7 @@ export function Support() {
         </h1>
         <p className="text-sm text-slate-500">Messages candidates send from the chat in their dashboard. Your reply appears in their chat straight away, and they get an email about it if they don't read it within 2 minutes.</p>
       </div>
-      {missingSql && (
-        <Alert>
-          The support chat needs one SQL file to be run first:{" "}
-          <a className="font-bold underline" href={SUPPORT_SQL_URL} target="_blank" rel="noreferrer">open the SQL file</a>, copy it, paste it into the Supabase SQL editor and click Run.
-        </Alert>
-      )}
+      {missingSql && <SetupSql onDone={load} />}
       <Card>
         <div className="grid min-h-[70vh] md:grid-cols-[320px_1fr]">
           <div className={`flex min-h-0 flex-col border-slate-200 md:border-r ${current ? "hidden md:flex" : "flex"}`}>
@@ -281,5 +276,52 @@ function Conversation({ t, onBack, onChanged }: { t: Row; onBack: () => void; on
         </div>
       </form>
     </>
+  );
+}
+
+const RAW_SQL = "https://raw.githubusercontent.com/sbarakat-web/outreach-study-consultation/main/supabase/migrations/20261209200000_support_chat.sql";
+const SQL_EDITOR = "https://supabase.com/dashboard/project/qkcdjqrtwzqflrrxdgqw/sql/new";
+
+/** One-time setup: copy the SQL, open the Supabase SQL editor, paste, Run — then check again here. */
+function SetupSql({ onDone }: { onDone: () => void }) {
+  const [copied, setCopied] = useState<"" | "ok" | "fail">("");
+  const copy = async () => {
+    try {
+      const sql = await (await fetch(RAW_SQL, { cache: "no-store" })).text();
+      await navigator.clipboard.writeText(sql);
+      setCopied("ok");
+    } catch {
+      setCopied("fail");
+    }
+  };
+  return (
+    <div className="space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+      <p className="font-black">One-time setup: the support chat needs its database tables (about 1 minute)</p>
+      <ol className="list-decimal space-y-2 pl-5">
+        <li>
+          <button type="button" onClick={copy} className="rounded-full bg-brand px-3 py-1 text-xs font-bold text-white hover:bg-brand/90">
+            1 · Copy the SQL
+          </button>{" "}
+          {copied === "ok" && <span className="font-bold text-emerald-700">Copied ✓</span>}
+          {copied === "fail" && (
+            <span>
+              Could not copy automatically: <a className="font-bold underline" href={SUPPORT_SQL_URL} target="_blank" rel="noreferrer">open the file</a>, select all (Ctrl/Cmd + A) and copy.
+            </span>
+          )}
+        </li>
+        <li>
+          <a href={SQL_EDITOR} target="_blank" rel="noreferrer" className="rounded-full bg-brand px-3 py-1 text-xs font-bold text-white hover:bg-brand/90">
+            2 · Open the Supabase SQL editor
+          </a>{" "}
+          — paste (Ctrl/Cmd + V) and click <strong>Run</strong>. You should see “Success. No rows returned”.
+        </li>
+        <li>
+          <button type="button" onClick={onDone} className="rounded-full bg-white px-3 py-1 text-xs font-bold text-brand ring-1 ring-brand/30 hover:bg-brand/5">
+            3 · Check again
+          </button>{" "}
+          — this message disappears when it worked.
+        </li>
+      </ol>
+    </div>
   );
 }

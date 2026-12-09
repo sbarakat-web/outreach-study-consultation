@@ -32,7 +32,9 @@ export function SupportWidget({ c, preview = false }: { c: Consultation; preview
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [reading, setReading] = useState<Resource | null>(null);
-  const found = search.trim() ? searchResources(search) : [];
+  // "Discover more": only the articles from the website, titles only.
+  const articles = RESOURCES.filter((r) => r.type === "article" && r.url);
+  const found = search.trim() ? searchResources(search).filter((r) => r.type === "article" && r.url) : [];
   const listRef = useRef<HTMLDivElement>(null);
   const first = c.full_name.trim().split(/\s+/)[0];
   const unread = thread?.unread_candidate ?? 0;
@@ -159,7 +161,7 @@ export function SupportWidget({ c, preview = false }: { c: Consultation; preview
                     <Send className="h-5 w-5 shrink-0 text-brand" />
                   )}
                 </button>
-                {RESOURCES.length > 0 && (
+                {articles.length > 0 && (
                   <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
                     <p className="px-4 pb-2 pt-4 font-black text-navy">{t("sup.discover")}</p>
                     <form
@@ -176,14 +178,10 @@ export function SupportWidget({ c, preview = false }: { c: Consultation; preview
                     </form>
                     {search.trim() && <p className="px-4 pb-1 pt-1 text-xs font-bold text-slate-500">{found.length ? t("sup.results", { q: search.trim() }) : t("res.none")}</p>}
                     <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
-                      {(search.trim() ? found : RESOURCES.slice(0, 3)).map((r) => (
+                      {(search.trim() ? found : articles.slice(0, 4)).map((r) => (
                         <li key={r.id}>
                           <button type="button" onClick={() => setReading(r)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
-                            {r.cover && <img src={r.cover} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl object-cover" />}
-                            <span className="min-w-0 flex-1">
-                              <span className="line-clamp-2 block text-sm font-bold leading-snug text-navy">{resourceText(r.title, lang)}</span>
-                              <span className="mt-0.5 line-clamp-1 block text-xs text-slate-500">{resourceText(r.description, lang)}</span>
-                            </span>
+                            <span className="line-clamp-2 min-w-0 flex-1 text-sm font-bold leading-snug text-navy">{resourceText(r.title, lang)}</span>
                             <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
                           </button>
                         </li>
