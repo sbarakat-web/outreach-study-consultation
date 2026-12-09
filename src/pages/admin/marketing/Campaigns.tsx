@@ -58,6 +58,20 @@ function stats(rows: SendRow[]) {
   };
 }
 
+/** Every send row, in pages of 1000 (the API's maximum per request), so big campaigns count right. */
+async function allSends() {
+  const out: SendRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await supabase
+      .from("marketing_sends")
+      .select("campaign_id, variant, status, opened_at, clicked_at, unsubscribed_at, email")
+      .order("id")
+      .range(from, from + 999);
+    out.push(...((data as SendRow[] | null) ?? []));
+    if (!data || data.length < 1000) return out;
+  }
+}
+
 export function Campaigns() {
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [sends, setSends] = useState<SendRow[]>([]);
@@ -68,12 +82,12 @@ export function Campaigns() {
   const load = useCallback(async () => {
     const [c, s, users] = await Promise.all([
       supabase.from("marketing_campaigns").select("*").order("created_at", { ascending: false }),
-      supabase.from("marketing_sends").select("campaign_id, variant, status, opened_at, clicked_at, unsubscribed_at, email"),
+      allSends(),
       supabase.from("consultations").select("email, user_id"),
     ]);
     // Single "please confirm your appointment" emails from a lead are not campaigns.
     setCampaigns(((c.data as (Campaign & { segment?: { kind?: string } | null })[]) ?? []).filter((x) => x.segment?.kind !== "ask_confirm"));
-    setSends((s.data as SendRow[]) ?? []);
+    setSends(s);
     setAccounts(new Set(((users.data ?? []) as { email: string; user_id: string | null }[]).filter((u) => u.user_id).map((u) => u.email)));
   }, []);
   useEffect(() => {
@@ -145,6 +159,7 @@ export function Campaigns() {
                         { label: "Unsubscribed", value: all.unsubscribed, of: all.sent, bad: true },
                       ]}
                     />
+                    <CampaignPeople campaignId={c.id} />
                     {c.subject_b && (
                       <div className="grid gap-2 sm:grid-cols-2">
                         {[
@@ -172,6 +187,139 @@ export function Campaigns() {
             );
           })}
         </ul>
+      )}
+    </div>
+  );
+}
+
+interface PersonRow {
+  id: string;
+  email: string;
+  full_name: string | null;
+  consultation_id: string | null;
+  status: string;
+  sent_at: string | null;
+  opened_at: string | null;
+  open_count: number;
+  clicked_at: string | null;
+  click_count: number;
+  unsubscribed_at: string | null;
+  consultations: { full_name: string } | null;
+}
+type PeopleFilter = "clicked" | "opened" | "not_opened" | "all";
+
+/** Who opened and who clicked one campaign, person by person (with a CSV download). */
+function CampaignPeople({ campaignId }: { campaignId: string }) {
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<PersonRow[] | null>(null);
+  const [filter, setFilter] = useState<PeopleFilter>("clicked");
+  const [q, setQ] = useState("");
+
+  const load = useCallback(async () => {
+    const out: PersonRow[] = [];
+    // Pages of 1000 (the API's maximum per request).
+    for (let from = 0; ; from += 1000) {
+      const { data } = await supabase
+        .from("marketing_sends")
+        .select("id, email, full_name, consultation_id, status, sent_at, opened_at, open_count, clicked_at, click_count, unsubscribed_at, consultations(full_name)")
+        .eq("campaign_id", campaignId)
+        .order("clicked_at", { ascending: false, nullsFirst: false })
+        .order("opened_at", { ascending: false, nullsFirst: false })
+        .range(from, from + 999);
+      out.push(...((data as unknown as PersonRow[] | null) ?? []));
+      if (!data || data.length < 1000) break;
+    }
+    setRows(out);
+  }, [campaignId]);
+  useEffect(() => {
+    if (open) load();
+  }, [open, load]);
+
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline">
+        <Users className="h-3.5 w-3.5" /> See who opened and who clicked
+      </button>
+    );
+
+  const sent = (rows ?? []).filter((r) => r.status === "sent");
+  const groups: Record<PeopleFilter, PersonRow[]> = {
+    clicked: sent.filter((r) => r.clicked_at),
+    opened: sent.filter((r) => r.opened_at || r.clicked_at),
+    not_opened: sent.filter((r) => !r.opened_at && !r.clicked_at),
+    all: rows ?? [],
+  };
+  const name = (r: PersonRow) => r.consultations?.full_name ?? r.full_name ?? "";
+  const needle = q.trim().toLowerCase();
+  const shown = groups[filter].filter((r) => !needle || r.email.includes(needle) || name(r).toLowerCase().includes(needle));
+  const label: Record<PeopleFilter, string> = { clicked: "Clicked", opened: "Opened", not_opened: "Not opened", all: "Everyone" };
+
+  const csv = () => {
+    const cell = (v: string | number | null) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [
+      ["Name", "Email", "Lead", "Status", "Sent", "Opened", "Opens", "Clicked", "Clicks", "Unsubscribed"].map(cell).join(","),
+      ...shown.map((r) =>
+        [name(r), r.email, r.consultation_id ? "Candidate" : "Imported contact", r.status, r.sent_at, r.opened_at, r.open_count, r.clicked_at, r.click_count, r.unsubscribed_at].map(cell).join(","),
+      ),
+    ];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = `campaign-${label[filter].toLowerCase().replace(" ", "-")}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  return (
+    <div className="space-y-3 rounded-xl bg-mist p-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(Object.keys(label) as PeopleFilter[]).map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setFilter(k)}
+            className={`rounded-full px-3 py-1 text-xs font-bold ${filter === k ? "bg-brand text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}
+          >
+            {label[k]} {rows ? groups[k].length : "…"}
+          </button>
+        ))}
+        <input className="field ml-auto !w-48 !py-1 text-xs" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button type="button" onClick={csv} disabled={!shown.length} className="text-xs font-bold text-brand hover:underline disabled:opacity-40">CSV</button>
+        <button type="button" onClick={() => load()} className="text-xs font-bold text-slate-500 hover:text-navy">Refresh</button>
+        <button type="button" onClick={() => setOpen(false)} className="text-xs font-bold text-slate-500 hover:text-navy">Hide</button>
+      </div>
+      {!rows ? (
+        <Spinner />
+      ) : shown.length === 0 ? (
+        <p className="py-3 text-center text-xs text-slate-500">Nobody here yet.</p>
+      ) : (
+        <div className="max-h-96 overflow-auto rounded-lg bg-white ring-1 ring-slate-200">
+          <table className="w-full text-left text-xs">
+            <thead className="sticky top-0 bg-slate-50 text-slate-500">
+              <tr>
+                <th className="px-3 py-2">Lead</th>
+                <th className="px-3 py-2">Opened</th>
+                <th className="px-3 py-2">Clicked</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {shown.slice(0, 500).map((r) => (
+                <tr key={r.id}>
+                  <td className="px-3 py-2">
+                    {r.consultation_id ? (
+                      <a href={`/admin?lead=${r.consultation_id}`} target="_blank" rel="noreferrer" className="font-bold text-navy hover:text-brand hover:underline">{name(r) || r.email}</a>
+                    ) : (
+                      <span className="font-bold text-navy">{name(r) || r.email}</span>
+                    )}
+                    <span className="block text-slate-500">{r.email} · {r.consultation_id ? "Candidate" : "Imported contact"}{r.status !== "sent" ? ` · ${r.status}` : ""}{r.unsubscribed_at ? " · unsubscribed" : ""}</span>
+                  </td>
+                  <td className="px-3 py-2 text-slate-600">{r.opened_at ? <>{fmt(r.opened_at)}{r.open_count > 1 && <span className="text-slate-400"> · {r.open_count}×</span>}</> : "—"}</td>
+                  <td className="px-3 py-2 text-slate-600">{r.clicked_at ? <strong className="text-emerald-700">{fmt(r.clicked_at)}{r.click_count > 1 && <span className="font-normal text-slate-400"> · {r.click_count}×</span>}</strong> : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {shown.length > 500 && <p className="px-3 py-2 text-center text-xs text-slate-500">Showing 500 of {shown.length}. Search, or download the CSV for everyone.</p>}
+        </div>
       )}
     </div>
   );

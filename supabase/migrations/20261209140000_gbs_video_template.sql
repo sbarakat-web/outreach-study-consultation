@@ -11,5 +11,5 @@ insert into public.marketing_email_templates (id, name, subject, body, preheader
     {"id":"d1","type":"divider"},
     {"id":"t2","type":"text","text":"Discover exciting opportunities at **GBS Malta**:\n\n🎓 Affordable tuition fees\n💰 Potential tax credit of up to 70% through the Get Qualified Scheme\n💼 Opportunity to work up to 20 hours per week\n🌍 International learning environment\n🚀 Build your future career in Europe"},
     {"id":"t3","type":"text","text":"Let **Outreach Recruitment** guide you through your international education journey, from application to enrolment."},
-    {"id":"b2","type":"button","label":"Get my free consultation","href":"{signup_link}"}]')
+    {"id":"b2","type":"button","label":"Get my free consultation","href":"{dashboard_link}"}]')
 on conflict (id) do nothing;
