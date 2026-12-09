@@ -32,9 +32,9 @@ export function SupportWidget({ c, preview = false }: { c: Consultation; preview
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [reading, setReading] = useState<Resource | null>(null);
-  // "Discover more": only the articles from the website, titles only.
-  const articles = RESOURCES.filter((r) => r.type === "article" && r.url);
-  const found = search.trim() ? searchResources(search).filter((r) => r.type === "article" && r.url) : [];
+  // "Discover more": the resources (titles only), searchable.
+  const articles = RESOURCES;
+  const found = search.trim() ? searchResources(search) : [];
   const listRef = useRef<HTMLDivElement>(null);
   const first = c.full_name.trim().split(/\s+/)[0];
   const unread = thread?.unread_candidate ?? 0;
