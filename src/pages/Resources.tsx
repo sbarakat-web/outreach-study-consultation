@@ -24,7 +24,7 @@ interface Resource {
   url?: string;
 }
 
-const RESOURCES: Resource[] = [
+export const RESOURCES: Resource[] = [
   {
     id: "gbs-malta-video",
     type: "video",

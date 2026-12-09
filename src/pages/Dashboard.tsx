@@ -14,6 +14,7 @@ import { COUNTRIES, detectCountry } from "../lib/countries";
 import type { TabItem } from "../components/TabBar";
 import { AppShell, Fab, StatStrip } from "../components/dash";
 import { AccountSettings } from "./Settings";
+import { RESOURCES } from "./Resources";
 import { OnlineEnrolmentForm } from "./OnlineEnrolment";
 
 // Switched on once the book-call function that receives enrolments is deployed.
@@ -109,7 +110,7 @@ export function CandidateLayout() {
     { to: `/dashboard${previewSuffix}`, label: t("side.call"), icon: CalendarCheck, end: true },
     { to: `/dashboard/programme${previewSuffix}`, label: t("side.programme"), icon: GraduationCap },
     { to: `/dashboard/documents${previewSuffix}`, label: t("side.documents"), icon: FileText, badge: progress.done < progress.total || rejected ? docBadge : undefined },
-    { to: `/dashboard/resources${previewSuffix}`, label: t("side.resources"), icon: Library },
+    { to: `/dashboard/resources${previewSuffix}`, label: t("side.resources"), icon: Library, badge: RESOURCES.length ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand-red px-1.5 text-[11px] font-black leading-none text-white">{RESOURCES.length}</span> : undefined },
     { to: `/dashboard/invite${previewSuffix}`, label: t("side.invite"), icon: Gift },
     { to: `/dashboard/settings${previewSuffix}`, label: t("side.settings"), icon: Settings },
   ];
