@@ -8,7 +8,7 @@ import { useTemplates } from "./Templates";
 import { loadSettings, type MarketingSettings } from "./shared";
 
 interface Segment {
-  preset?: "all" | "no_call" | "docs_missing";
+  preset?: "all_leads" | "all" | "no_call" | "docs_missing";
   statuses?: string[];
   country?: string;
   course?: string;
@@ -39,7 +39,8 @@ interface SendRow {
 }
 
 const PRESETS = [
-  { value: "all", label: "All candidates" },
+  { value: "all_leads", label: "All leads — candidates + imported contacts (Google Sheet, Boosting, invites)" },
+  { value: "all", label: "Candidates only (filled in the form)" },
   { value: "no_call", label: "Applied, no call booked yet" },
   { value: "docs_missing", label: "Interviewed, documents missing" },
 ] as const;
@@ -203,11 +204,13 @@ function NewCampaign({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
   const [subjectA, setSubjectA] = useState("");
   const [abTest, setAbTest] = useState(false);
   const [subjectB, setSubjectB] = useState("");
-  const [segment, setSegment] = useState<Segment>({ preset: "all", statuses: [] });
+  const [segment, setSegment] = useState<Segment>({ preset: "all_leads", statuses: [] });
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState("");
   const [localMorning, setLocalMorning] = useState(true);
-  const [count, setCount] = useState<{ count: number; sample: string[] } | null>(null);
+  const [count, setCount] = useState<{ count: number; sample: string[]; candidates?: number; contacts?: number } | null>(null);
+  const [needsSql, setNeedsSql] = useState(false);
+  const allLeads = segment.preset === "all_leads";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -226,6 +229,12 @@ function NewCampaign({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
   // Live audience size
   useEffect(() => {
     const id = setTimeout(async () => {
+      if (segment.preset === "all_leads") {
+        const { data, error } = await supabase.rpc("campaign_all_leads_count", { p_topic: template?.topic ?? "news" });
+        setNeedsSql(error?.code === "PGRST202");
+        return setCount(data?.count !== undefined ? data : null);
+      }
+      setNeedsSql(false);
       const { data } = await supabase.functions.invoke("marketing-campaign", { body: { action: "count", segment, topic: template?.topic ?? "news" } });
       setCount(data?.count !== undefined ? data : null);
     }, 400);
@@ -248,7 +257,7 @@ function NewCampaign({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
         subject_a: subjectA.trim(),
         subject_b: abTest ? subjectB.trim() : null,
         topic: template.topic,
-        segment,
+        segment: allLeads ? { preset: "all_leads" } : segment,
         scheduled_at: when === "later" ? new Date(at).toISOString() : null,
         local_morning: localMorning,
       })
@@ -257,6 +266,16 @@ function NewCampaign({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
     if (e1 || !camp) {
       setBusy(false);
       return setError(e1?.message ?? "Could not create the campaign");
+    }
+    if (allLeads) {
+      // Queued in the database; the every-minute sender sends them (about 200 a minute).
+      const { data: n, error: e3 } = await supabase.rpc("queue_campaign_all_leads", { p_campaign: camp.id });
+      setBusy(false);
+      if (e3) {
+        await supabase.from("marketing_campaigns").delete().eq("id", camp.id).eq("status", "draft");
+        return setError(e3.code === "PGRST202" ? "Run the “All leads” SQL file first (link under the audience)." : e3.message.includes("NO_RECIPIENTS") ? "No leads match this audience." : e3.message);
+      }
+      return onDone(`${n} recipients · ${when === "later" || localMorning ? "scheduled" : "sending now (about 200 a minute)"}.`);
     }
     const { data, error: e2 } = await supabase.functions.invoke("marketing-campaign", { body: { action: "send", campaignId: camp.id } });
     setBusy(false);
@@ -315,6 +334,8 @@ function NewCampaign({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
               </option>
             ))}
           </select>
+          {!allLeads && (
+          <>
           <div className="flex flex-wrap gap-1.5">
             {STATUSES.map((s) => {
               const on = segment.statuses?.includes(s.value);
@@ -334,10 +355,18 @@ function NewCampaign({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
             <input className="field" placeholder="Country contains… e.g. Morocco" value={segment.country ?? ""} onChange={(e) => setSegment({ ...segment, country: e.target.value })} />
             <input className="field" placeholder="Course contains… e.g. Business" value={segment.course ?? ""} onChange={(e) => setSegment({ ...segment, course: e.target.value })} />
           </div>
+          </>
+          )}
           <p className="text-sm">
-            <strong>{count?.count ?? "…"}</strong> candidates match
+            <strong>{count?.count ?? "…"}</strong> {allLeads ? "leads" : "candidates"} match
+            {allLeads && count?.candidates !== undefined && <span className="text-slate-500"> ({count.candidates} candidates + {count.contacts} imported contacts)</span>}
             {count?.sample.length ? <span className="text-slate-500"> — {count.sample.join(", ")}{count.count > count.sample.length ? "…" : ""}</span> : null}
-            <span className="block text-xs text-slate-400">Unsubscribed people and those who opted out of this type of email are excluded automatically.</span>
+            <span className="block text-xs text-slate-400">Unsubscribed people and those who opted out of this type of email are excluded automatically{allLeads ? "; each email address gets it only once" : ""}.</span>
+            {needsSql && (
+              <a className="block text-xs font-bold text-brand hover:underline" target="_blank" rel="noreferrer" href="https://github.com/sbarakat-web/outreach-study-consultation/raw/main/supabase/migrations/20261209160000_campaign_all_leads.sql">
+                “All leads” needs one SQL file to be run first — open it
+              </a>
+            )}
           </p>
         </fieldset>
 
