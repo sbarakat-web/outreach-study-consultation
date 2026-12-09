@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, Outlet, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { AlertCircle, BookOpen, CalendarCheck, Camera, CheckCircle2, Circle, Clock, Copy, FileText, Gift, GraduationCap, MessageCircle, School, Settings, Sparkles, Star, Trash2, Upload, UserRound } from "lucide-react";
+import { AlertCircle, BookOpen, CalendarCheck, Camera, CheckCircle2, Circle, Clock, Copy, FileText, Gift, GraduationCap, Library, MessageCircle, School, Settings, Sparkles, Star, Trash2, Upload, UserRound } from "lucide-react";
 import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
@@ -109,6 +109,7 @@ export function CandidateLayout() {
     { to: `/dashboard${previewSuffix}`, label: t("side.call"), icon: CalendarCheck, end: true },
     { to: `/dashboard/programme${previewSuffix}`, label: t("side.programme"), icon: GraduationCap },
     { to: `/dashboard/documents${previewSuffix}`, label: t("side.documents"), icon: FileText, badge: progress.done < progress.total || rejected ? docBadge : undefined },
+    { to: `/dashboard/resources${previewSuffix}`, label: t("side.resources"), icon: Library },
     { to: `/dashboard/invite${previewSuffix}`, label: t("side.invite"), icon: Gift },
     { to: `/dashboard/settings${previewSuffix}`, label: t("side.settings"), icon: Settings },
   ];

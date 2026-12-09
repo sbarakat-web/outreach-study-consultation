@@ -10,6 +10,7 @@ import { Alert, Spinner } from "./components/ui";
 import { Apply } from "./pages/Apply";
 import { Login } from "./pages/Login";
 import { ResetPassword } from "./pages/ResetPassword";
+import { ResourcesPage } from "./pages/Resources";
 import { CallPage, CandidateLayout, DocumentsPage, InvitePage, ProgrammePage, SettingsPage } from "./pages/Dashboard";
 
 // Heavy, staff-only screens (PDF, animation, admin tables) load on demand.
@@ -80,6 +81,7 @@ export function App() {
               <Route index element={<CallPage />} />
               <Route path="programme" element={<ProgrammePage />} />
               <Route path="documents" element={<DocumentsPage />} />
+              <Route path="resources" element={<ResourcesPage />} />
               <Route path="invite" element={<InvitePage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
