@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { statusLabel } from "../lib/options";
 import type { Status } from "../lib/types";
+import { phoneMatches } from "../lib/phone";
 
 interface Hit {
   id: string;
@@ -15,7 +16,6 @@ interface Hit {
   tracking: Record<string, string>;
 }
 
-const digits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
 
 /** Header search for admins: name, email or phone; suggestions as you type, and picking one opens the candidate. */
 export function AdminSearch() {
@@ -26,23 +26,24 @@ export function AdminSearch() {
   const [active, setActive] = useState(0);
   const box = useRef<HTMLFormElement>(null);
 
-  // Loaded once, on first focus: the list is small enough to filter in the browser (phone numbers with spaces too).
+  // Loaded on focus (again after a minute, so new leads are found): small enough to filter in the browser.
+  const loadedAt = useRef(0);
   const load = () => {
-    if (leads) return;
+    if (leads && Date.now() - loadedAt.current < 60_000) return;
+    loadedAt.current = Date.now();
     supabase
       .from("consultations")
       .select("id, full_name, email, whatsapp, status, country, tracking")
       .order("created_at", { ascending: false })
-      .limit(2000)
+      .limit(5000)
       .then(({ data }) => setLeads(((data as Hit[]) ?? []).filter((row) => row.tracking?.source !== "school_visa_process")));
   };
 
   const hits = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!t || !leads) return [];
-    const d = digits(t);
     return leads
-      .filter((c) => c.full_name.toLowerCase().includes(t) || c.email.toLowerCase().includes(t) || (d.length >= 4 && digits(c.whatsapp).includes(d)))
+      .filter((c) => c.full_name.toLowerCase().includes(t) || c.email.toLowerCase().includes(t) || phoneMatches(c.whatsapp, t))
       .slice(0, 8);
   }, [q, leads]);
 

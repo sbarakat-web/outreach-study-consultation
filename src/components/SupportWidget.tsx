@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Home, Library, MessageCircle, MessagesSquare, Send, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Home, Library, MessageCircle, MessagesSquare, Search, Send, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useI18n } from "../lib/i18n";
 import { SUPPORT_TEAM, chatTime, teamPhoto, type SupportMessage, type SupportThread } from "../lib/support";
-import { RESOURCES } from "../pages/Resources";
+import { RESOURCES, resourceText, searchResources, type Resource } from "../lib/resources";
+import { ResourceViewer } from "./ResourceViewer";
 import type { Consultation } from "../lib/types";
 
 type View = "home" | "messages";
@@ -29,6 +30,9 @@ export function SupportWidget({ c, preview = false }: { c: Consultation; preview
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [reading, setReading] = useState<Resource | null>(null);
+  const found = search.trim() ? searchResources(search) : [];
   const listRef = useRef<HTMLDivElement>(null);
   const first = c.full_name.trim().split(/\s+/)[0];
   const unread = thread?.unread_candidate ?? 0;
@@ -85,10 +89,10 @@ export function SupportWidget({ c, preview = false }: { c: Consultation; preview
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !reading && setOpen(false);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, reading]);
 
   const send = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -158,14 +162,30 @@ export function SupportWidget({ c, preview = false }: { c: Consultation; preview
                 {RESOURCES.length > 0 && (
                   <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
                     <p className="px-4 pb-2 pt-4 font-black text-navy">{t("sup.discover")}</p>
-                    <ul className="divide-y divide-slate-100">
-                      {RESOURCES.slice(0, 3).map((r) => (
+                    <form
+                      className="mx-4 mb-2 flex overflow-hidden rounded-xl border border-slate-200 bg-slate-50 focus-within:border-brand"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        (e.currentTarget.querySelector("input") as HTMLInputElement | null)?.blur();
+                      }}
+                    >
+                      <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("sup.searchArticles")} className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-sm outline-none" />
+                      <button type="submit" aria-label={t("sup.searchArticles")} className="grid w-11 place-items-center bg-brand text-white">
+                        <Search className="h-4 w-4" />
+                      </button>
+                    </form>
+                    {search.trim() && <p className="px-4 pb-1 pt-1 text-xs font-bold text-slate-500">{found.length ? t("sup.results", { q: search.trim() }) : t("res.none")}</p>}
+                    <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+                      {(search.trim() ? found : RESOURCES.slice(0, 3)).map((r) => (
                         <li key={r.id}>
-                          <Link to="/dashboard/resources" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
-                            {r.cover && <img src={r.cover} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />}
-                            <span className="min-w-0 flex-1 text-sm font-bold leading-snug text-navy">{r.title[lang as "fr"] ?? r.title.en}</span>
+                          <button type="button" onClick={() => setReading(r)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
+                            {r.cover && <img src={r.cover} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl object-cover" />}
+                            <span className="min-w-0 flex-1">
+                              <span className="line-clamp-2 block text-sm font-bold leading-snug text-navy">{resourceText(r.title, lang)}</span>
+                              <span className="mt-0.5 line-clamp-1 block text-xs text-slate-500">{resourceText(r.description, lang)}</span>
+                            </span>
                             <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-                          </Link>
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -242,6 +262,7 @@ export function SupportWidget({ c, preview = false }: { c: Consultation; preview
           </nav>
         </div>
       )}
+      {reading && <ResourceViewer r={reading} onClose={() => setReading(null)} />}
     </>
   );
 }

@@ -14,7 +14,7 @@ import { COUNTRIES, detectCountry } from "../lib/countries";
 import type { TabItem } from "../components/TabBar";
 import { AppShell, StatStrip } from "../components/dash";
 import { AccountSettings } from "./Settings";
-import { RESOURCES } from "./Resources";
+import { RESOURCES } from "../lib/resources";
 import { SupportWidget } from "../components/SupportWidget";
 import { OnlineEnrolmentForm } from "./OnlineEnrolment";
 

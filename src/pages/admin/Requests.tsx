@@ -25,6 +25,7 @@ import { BookingReminderButton, CallPanel, PickAnotherButton } from "./CallPanel
 import { ReminderEditor } from "./ReminderEditor";
 import { CoursePicker } from "./CoursePicker";
 import { AskToConfirm } from "./AskToConfirm";
+import { phoneMatches } from "../../lib/phone";
 import { FollowUp } from "./FollowUp";
 import { CommentHistory } from "./CommentHistory";
 import { readEnrolment } from "../OnlineEnrolment";
@@ -146,11 +147,10 @@ export function Requests({ mode = "all" }: { mode?: keyof typeof PAGE_TITLE }) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const qDigits = q.replace(/\D/g, "");
     const matches = (c: Row) =>
       !q ||
       [c.full_name, c.email, c.whatsapp, c.country, c.desired_course].some((v) => v?.toLowerCase().includes(q)) ||
-      (qDigits.length >= 4 && (c.whatsapp ?? "").replace(/\D/g, "").includes(qDigits));
+      phoneMatches(c.whatsapp, q);
     // Call pages: every lead in that call state, soonest call first.
     if (mode === "overdue") {
       // Longest-waiting first.

@@ -1,71 +1,25 @@
-import { useEffect, useState } from "react";
-import { BookOpen, FileText, Info, Library, Play, PlayCircle, X } from "lucide-react";
-import { useI18n, type Lang } from "../lib/i18n";
+import { useState } from "react";
+import { BookOpen, FileText, Info, Library, Play, PlayCircle, Search } from "lucide-react";
+import { useI18n } from "../lib/i18n";
+import { RESOURCES, resourceText, searchResources, type Resource, type ResourceText, type ResourceType } from "../lib/resources";
+import { ResourceViewer } from "../components/ResourceViewer";
 import { Card } from "../components/ui";
 
-// Candidate dashboard → Resources: videos, guides, articles and useful info, shown as cards.
-// To add one, add an item to RESOURCES (newest first). Text in English is required; other languages are optional.
-
-type ResourceType = "video" | "guide" | "article" | "info";
-type Text = { en: string } & Partial<Record<Exclude<Lang, "en">, string>>;
-
-interface Resource {
-  id: string;
-  type: ResourceType;
-  title: Text;
-  description: Text;
-  /** Card image (portrait 3:4 works best). */
-  cover?: string;
-  /** Where the play button sits on the cover, from the top (default 50%). */
-  playAt?: string;
-  /** Instagram post or reel: opened inside the page, no Instagram account needed. */
-  instagram?: string;
-  /** Anything else: opened in a new tab. */
-  url?: string;
-}
-
-export const RESOURCES: Resource[] = [
-  {
-    id: "gbs-malta-video",
-    type: "video",
-    title: {
-      en: "Your future starts in Malta — study at GBS Malta",
-      fr: "Votre avenir commence à Malte — étudier à GBS Malta",
-      es: "Tu futuro empieza en Malta — estudia en GBS Malta",
-      ar: "مستقبلك يبدأ في مالطا — ادرس في GBS Malta",
-    },
-    description: {
-      en: "Affordable tuition fees, up to 70% back through the Get Qualified tax credit, and the right to work up to 20 hours a week. A short look at what GBS Malta offers.",
-      fr: "Des frais de scolarité abordables, jusqu'à 70 % remboursés grâce au crédit d'impôt Get Qualified, et le droit de travailler jusqu'à 20 heures par semaine. Un aperçu rapide de ce que propose GBS Malta.",
-      es: "Matrícula asequible, hasta un 70 % de vuelta con el crédito fiscal Get Qualified y la posibilidad de trabajar hasta 20 horas por semana. Un vistazo rápido a lo que ofrece GBS Malta.",
-      ar: "رسوم دراسية مناسبة، واسترداد حتى 70٪ عبر الإعفاء الضريبي Get Qualified، وإمكانية العمل حتى 20 ساعة أسبوعيًا. نظرة سريعة على ما تقدمه GBS Malta.",
-    },
-    cover: "/resources/gbs-malta-video.jpg",
-    playAt: "46%",
-    instagram: "https://www.instagram.com/p/DguNQyThpgL/",
-  },
-];
+// Candidate dashboard → Resources: videos, guides, articles and useful info, shown as cards (data: src/lib/resources.ts).
 
 const TYPE_ICON = { video: PlayCircle, guide: BookOpen, article: FileText, info: Info } as const;
-
-/** "https://www.instagram.com/p/ID/…" or "/reel/ID" → the public embed page (works without signing in). */
-const instagramEmbed = (url: string) => {
-  const m = url.match(/instagram\.com\/(?:[^/]+\/)?(p|reel|tv)\/([\w-]+)/);
-  return m ? `https://www.instagram.com/${m[1]}/${m[2]}/embed/captioned/` : null;
-};
 
 export function ResourcesPage() {
   const { t, lang } = useI18n();
   const [filter, setFilter] = useState<ResourceType | "all">("all");
   const [open, setOpen] = useState<Resource | null>(null);
-  const tx = (x: Text) => x[lang as Exclude<Lang, "en">] ?? x.en;
+  const [q, setQ] = useState("");
+  const tx = (x: ResourceText) => resourceText(x, lang);
   const types = (["video", "guide", "article", "info"] as const).filter((k) => RESOURCES.some((r) => r.type === k));
-  const shown = RESOURCES.filter((r) => filter === "all" || r.type === filter);
+  const shown = searchResources(q).filter((r) => filter === "all" || r.type === filter);
 
   const openResource = (r: Resource) => {
-    if (r.instagram && instagramEmbed(r.instagram)) return setOpen(r);
-    const href = r.url ?? r.instagram;
-    if (href) window.open(href, "_blank", "noopener");
+    if (r.instagram || r.url) setOpen(r);
   };
 
   return (
@@ -82,6 +36,11 @@ export function ResourcesPage() {
         </div>
       </Card>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative min-w-[220px] flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("res.search")} className="w-full rounded-full border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-brand" />
+        </label>
       {types.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
           {(["all", ...types] as const).map((k) => (
@@ -96,6 +55,9 @@ export function ResourcesPage() {
           ))}
         </div>
       )}
+      </div>
+
+      {shown.length === 0 && <p className="py-8 text-center text-sm text-slate-500">{t("res.none")}</p>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((r) => {
@@ -109,7 +71,7 @@ export function ResourcesPage() {
             >
               <span className="relative block aspect-[4/3] overflow-hidden bg-slate-100">
                 {r.cover ? (
-                  <img src={r.cover} alt="" loading="lazy" className="h-full w-full object-cover object-[50%_35%] transition duration-300 group-hover:scale-105" />
+                  <img src={r.cover} alt="" loading="lazy" className={`h-full w-full object-cover transition ${r.type === "video" ? "object-[50%_35%]" : ""} duration-300 group-hover:scale-105`} />
                 ) : (
                   <span className="grid h-full place-items-center text-brand/40"><Icon className="h-12 w-12" /></span>
                 )}
@@ -126,6 +88,7 @@ export function ResourcesPage() {
                 </span>
               </span>
               <span className="flex flex-1 flex-col gap-1.5 p-4">
+                {r.date && <span className="text-xs text-slate-400">{new Date(r.date).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" })}</span>}
                 <span className="font-black leading-snug text-navy">{tx(r.title)}</span>
                 <span className="line-clamp-3 text-sm text-slate-600">{tx(r.description)}</span>
                 <span className="mt-auto pt-2 text-sm font-bold text-brand group-hover:underline">{t(r.type === "video" ? "res.watch" : "res.open")} →</span>
@@ -135,48 +98,7 @@ export function ResourcesPage() {
         })}
       </div>
 
-      {open?.instagram && <InstagramViewer r={open} title={tx(open.title)} description={tx(open.description)} onClose={() => setOpen(null)} />}
-    </div>
-  );
-}
-
-/** The post inside the page (Instagram's public embed: no account or sign-in needed). */
-function InstagramViewer({ r, title, description, onClose }: { r: Resource; title: string; description: string; onClose: () => void }) {
-  const { t } = useI18n();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
-    };
-  }, [onClose]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/70 p-3 backdrop-blur-sm" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
-      <div className="flex max-h-[95vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-4">
-          <div className="min-w-0 flex-1">
-            <h2 className="font-black leading-snug text-navy">{title}</h2>
-            <p className="mt-1 text-xs text-slate-500">{description}</p>
-          </div>
-          <button type="button" onClick={onClose} aria-label={t("res.close")} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-navy">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50">
-          <iframe
-            src={instagramEmbed(r.instagram!)!}
-            title={title}
-            className="mx-auto block h-[680px] max-h-[75vh] w-full border-0 bg-white"
-            allow="autoplay; encrypted-media; picture-in-picture; clipboard-write"
-            allowFullScreen
-            loading="lazy"
-          />
-        </div>
-      </div>
+      {open && <ResourceViewer r={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }
