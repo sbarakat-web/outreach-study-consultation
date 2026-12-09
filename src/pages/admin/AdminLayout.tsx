@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { PageErrorBoundary } from "../../components/PageErrorBoundary";
-import { AlertTriangle, Briefcase, GraduationCap, BarChart3, Bell, CalendarCheck, CalendarDays, CalendarX2, Clock, FileCheck2, Mail, Presentation, School, Settings, UserRoundX, Users, UsersRound } from "lucide-react";
+import { AlertTriangle, Briefcase, GraduationCap, BarChart3, Bell, CalendarCheck, CalendarDays, CalendarX2, Clock, FileCheck2, Mail, MessagesSquare, Presentation, School, Settings, UserRoundX, Users, UsersRound } from "lucide-react";
 import type { TabItem } from "../../components/TabBar";
 import { AppShell, Fab } from "../../components/dash";
 import { supabase } from "../../lib/supabase";
@@ -31,6 +31,24 @@ export function AdminLayout() {
   const [overdue, setOverdue] = useState(0);
   const [cancelled, setCancelled] = useState(0);
   const [newLeads, setNewLeads] = useState(0);
+  const [supportUnread, setSupportUnread] = useState(0);
+
+  // Support chat: conversations with a message the team hasn't read yet.
+  useEffect(() => {
+    const load = () =>
+      supabase
+        .from("support_threads")
+        .select("id", { count: "exact", head: true })
+        .gt("unread_admin", 0)
+        .then(({ count }) => setSupportUnread(count ?? 0));
+    load();
+    const channel = supabase.channel("admin-support-count").on("postgres_changes", { event: "*", schema: "public", table: "support_threads" }, load).subscribe();
+    const poll = setInterval(load, 60_000);
+    return () => {
+      supabase.removeChannel(channel);
+      clearInterval(poll);
+    };
+  }, []);
 
   useEffect(() => {
     supabase.from("staff_profiles").select("display_name, photo_url").eq("email", email).maybeSingle().then(({ data }) => setProfile(data));
@@ -96,6 +114,12 @@ export function AdminLayout() {
         { to: "/admin/school-visa-process", label: "School / Visa Process", icon: School },
         { section: "Closed", to: "/admin/not-interested", label: "No longer interested", icon: UserRoundX, badge: countBadge(leadCounts.not_interested ?? 0) },
       ],
+    },
+    {
+      to: "/admin/support",
+      label: "Support",
+      icon: MessagesSquare,
+      badge: supportUnread ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand-red px-1.5 text-[11px] font-black text-white">{supportUnread}</span> : undefined,
     },
     { to: "/admin/calendar", label: "Calendar", icon: CalendarDays },
     { to: "/onlinesessions?present=1", label: "Online sessions", icon: Presentation },

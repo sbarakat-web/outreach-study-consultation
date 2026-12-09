@@ -4,7 +4,7 @@ import { AlertCircle, BookOpen, CalendarCheck, Camera, CheckCircle2, Circle, Clo
 import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
-import { ENGLISH_LEVELS, PROGRAMMES as STUDY_AREAS, STATUSES, STUDY_PATHS, callStage, documentTypesFor, formatSlot, labelFor, statusLabel, waLink, whatsappNumber, type DocumentType } from "../lib/options";
+import { ENGLISH_LEVELS, PROGRAMMES as STUDY_AREAS, STATUSES, STUDY_PATHS, callStage, documentTypesFor, formatSlot, labelFor, statusLabel, waLink, type DocumentType } from "../lib/options";
 import { useI18n } from "../lib/i18n";
 import type { Consultation, DocumentRow } from "../lib/types";
 import { Alert, Button, Card, Spinner, StatusBadge } from "../components/ui";
@@ -12,9 +12,10 @@ import { BookingCalendar } from "../components/BookingCalendar";
 import { CountryPicker } from "../components/CountryPicker";
 import { COUNTRIES, detectCountry } from "../lib/countries";
 import type { TabItem } from "../components/TabBar";
-import { AppShell, Fab, StatStrip } from "../components/dash";
+import { AppShell, StatStrip } from "../components/dash";
 import { AccountSettings } from "./Settings";
 import { RESOURCES } from "./Resources";
+import { SupportWidget } from "../components/SupportWidget";
 import { OnlineEnrolmentForm } from "./OnlineEnrolment";
 
 // Switched on once the book-call function that receives enrolments is deployed.
@@ -129,7 +130,7 @@ export function CandidateLayout() {
         await signOut();
         navigate("/");
       }}
-      fab={whatsappNumber ? <Fab href={waLink(whatsappNumber)} label={t("side.help")} icon={MessageCircle} className="bg-[#25D366]" /> : undefined}
+      fab={<SupportWidget c={c} preview={!!previewId} />}
     >
       <div className="max-w-4xl space-y-6">
         {previewId && (

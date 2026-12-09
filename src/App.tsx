@@ -20,6 +20,7 @@ const OnlineSessions = lazy(() => import("./pages/sessions/OnlineSessions").then
 const PresenterLogin = lazy(() => import("./pages/PresenterLogin").then((m) => ({ default: m.PresenterLogin })));
 const HeroLanding = lazy(() => import("./pages/hero/HeroLanding").then((m) => ({ default: m.HeroLanding })));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout").then((m) => ({ default: m.AdminLayout })));
+const Support = lazy(() => import("./pages/admin/Support").then((m) => ({ default: m.Support })));
 const Requests = lazy(() => import("./pages/admin/Requests").then((m) => ({ default: m.Requests })));
 const CalendarPage = lazy(() => import("./pages/admin/CalendarPage").then((m) => ({ default: m.CalendarPage })));
 const SessionsDashboard = lazy(() => import("./pages/admin/SessionsDashboard").then((m) => ({ default: m.SessionsDashboard })));
@@ -120,6 +121,7 @@ export function App() {
               <Route path="school-visa-process" element={<SchoolVisaProcess />} />
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="sessions" element={<SessionsDashboard />} />
+              <Route path="support" element={<Support />} />
               <Route path="team" element={<Team />} />
               <Route path="agents" element={<Agents />} />
               <Route path="email-marketing" element={<EmailMarketing />} />

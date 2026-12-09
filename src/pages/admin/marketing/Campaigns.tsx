@@ -88,7 +88,7 @@ export function Campaigns() {
       supabase.from("consultations").select("email, user_id"),
     ]);
     // Single "please confirm your appointment" emails from a lead are not campaigns.
-    setCampaigns(((c.data as (Campaign & { segment?: { kind?: string } | null })[]) ?? []).filter((x) => x.segment?.kind !== "ask_confirm"));
+    setCampaigns(((c.data as (Campaign & { segment?: { kind?: string } | null })[]) ?? []).filter((x) => !["ask_confirm", "follow_up", "support"].includes(x.segment?.kind ?? "")));
     setSends(s);
     setAccounts(new Set(((users.data ?? []) as { email: string; user_id: string | null }[]).filter((u) => u.user_id).map((u) => u.email)));
   }, []);
