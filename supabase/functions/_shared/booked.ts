@@ -32,7 +32,6 @@ export function attendanceDeadline(at: string) {
   return by < Date.now() + 30 * 60_000 ? null : new Date(by).toISOString();
 }
 
-const attendUrl = (c: Row) => `${APP_URL()}/confirm-call?t=${c.call_confirm_token}&attend=1`;
 
 const SITE = { url: "https://outreachstudy.eu", label: "outreachstudy.eu", brand: "Outreach Recruitment — Study in Malta" };
 
@@ -100,13 +99,6 @@ export function waitingEmail(c: Row, opts: { moved?: boolean } = {}) {
           true,
         ) +
         timeCard(c, c.preferred_call_at) +
-        (c.attendance_deadline && !c.attendance_confirmed_at && c.call_confirm_token
-          ? `<div style="margin:0 0 16px;padding:16px 18px;border:2px solid #f59e0b;border-radius:14px;background:#fffbeb;text-align:center;color:#78350f">
-              <p style="margin:0 0 6px;font-size:16px;font-weight:bold">⚠️ Important: please confirm you'll attend</p>
-              <p style="margin:0 0 12px;font-size:14px;line-height:1.5">Click the button below (or reply <strong>YES</strong> on WhatsApp). If we don't hear from you by <strong>${escape(whenIn(c.attendance_deadline, tzOf(c)).main)}</strong>, your booking will be <strong>cancelled automatically</strong> so another student can take the time.</p>
-              ${button(attendUrl(c), "✅ Yes, I'll attend", "#16a34a")}
-            </div>`
-          : "") +
         meet +
         `<p style="margin:0 0 16px;padding:12px 16px;border-radius:12px;background:#f0f9f4;color:#1d6b45;text-align:center;font-size:14px">📩 You'll also receive a <strong>Google Calendar invitation</strong> from Outreach by email — please click <strong>“Yes”</strong> to add the call to your calendar.</p>` +
         `<div style="margin:0 0 16px;padding:16px 18px;border:2px solid #f0eeff;border-radius:14px">
@@ -140,13 +132,6 @@ export function waitingWhatsApp(c: Row) {
       : [`📅 *${malta(c.preferred_call_at)} (Malta time)*`]),
     c.meeting_url ? `🎥 Google Meet: ${c.meeting_url}` : "🎥 We'll send you the Google Meet link before the call.",
     "📩 You'll also get a Google Calendar invitation by email — please accept it.",
-    ...(c.attendance_deadline && !c.attendance_confirmed_at
-      ? [
-          "",
-          `⚠️ *IMPORTANT:* please reply *YES* to confirm you'll attend${c.call_confirm_token ? ` (or tap: ${attendUrl(c)})` : ""}.`,
-          `If we don't hear from you by *${whenIn(c.attendance_deadline, tzOf(c)).main}*, the booking will be cancelled automatically.`,
-        ]
-      : []),
     "",
     `In ${CALL_MINUTES} minutes we'll look at the best study options in Malta for you, the costs, scholarships and the visa steps — and answer all your questions.`,
     "",
@@ -255,8 +240,9 @@ export async function confirmCall(db: Db, c: Row, meetUrl: string | null, staffE
       reminder_24h_at: null,
       reminder_1h_at: null,
       request_reminder_at: null,
-      attendance_confirmed_at: null,
-      attendance_deadline: attendanceDeadline(at),
+      // The team asks the candidate first and confirms after their YES: confirmed = will attend, no auto-cancel.
+      attendance_confirmed_at: new Date().toISOString(),
+      attendance_deadline: null,
       booked_via: c.booked_via ?? "admin",
       call_confirm_token: c.call_confirm_token ?? crypto.randomUUID(),
       call_reviewed_at: c.call_reviewed_at ?? new Date().toISOString(),
@@ -305,6 +291,8 @@ export async function remindPendingRequests(db: Db) {
  * a new time) and alert the admins.
  */
 export async function autoCancelUnconfirmed(db: Db) {
+  // Off: calls are confirmed only after the candidate said YES, so nothing is cancelled automatically any more.
+  if (db) return 0;
   const { data: due } = await db
     .from("consultations")
     .select("*")

@@ -133,13 +133,6 @@ export const waitingWhatsApp = (c: Consultation) =>
       : [`📅 *${maltaLong(c.preferred_call_at!)} (Malta time)*`]),
     c.meeting_url ? `🎥 Google Meet: ${c.meeting_url}` : "🎥 We'll send you the Google Meet link before the call.",
     "📩 You'll also get a Google Calendar invitation by email — please accept it.",
-    ...(c.attendance_deadline && !c.attendance_confirmed_at
-      ? [
-          "",
-          `⚠️ *IMPORTANT:* please reply *YES* to confirm you'll attend${c.call_confirm_token ? ` (or tap: ${window.location.origin}/confirm-call?t=${c.call_confirm_token}&attend=1)` : ""}.`,
-          `If we don't hear from you by *${candidateTime(c, c.attendance_deadline, { weekday: "long", month: "long" }) ?? `${maltaLong(c.attendance_deadline)} (Malta time)`}*, the booking will be cancelled automatically.`,
-        ]
-      : []),
     "",
     `In ${CALL_MINUTES} minutes we'll look at the best study options in Malta for you, the costs, scholarships and the visa steps — and answer all your questions.`,
     "",

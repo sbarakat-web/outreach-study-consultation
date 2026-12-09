@@ -1506,7 +1506,7 @@ function TodayCalls({ items, onOpen }: { items: Row[]; onOpen: (id: string) => v
                     {c.desired_course || c.email}
                   </span>
                   <span className={`text-[11px] font-bold ${c.attendance_confirmed_at ? "text-emerald-700" : "text-amber-700"}`}>
-                    {c.attendance_confirmed_at ? "✓ Will attend" : "Attendance not confirmed yet"}
+                    {c.attendance_confirmed_at ? "✓ Will attend" : "Attendance not marked"}
                   </span>
                 </button>
                 <span className="flex flex-wrap gap-1.5">
@@ -1640,17 +1640,13 @@ function AttendanceBox({ c, onSave }: { c: Row; onSave: (fields: Partial<Row>) =
       </div>
     );
   }
+  // Calls are confirmed only after the candidate said YES (asked first by email/WhatsApp), so no auto-cancel.
   return (
-    <div className="space-y-2 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      <p className="font-black">⚠️ Attendance not confirmed yet</p>
-      <p className="text-xs">
-        {c.attendance_deadline
-          ? <>If they don't confirm by <strong>{maltaTime(c.attendance_deadline)} (Malta)</strong>, the booking is cancelled automatically and they get a link to choose a new time.</>
-          : "No automatic cancellation for this booking (booked too close to the call)."}
-      </p>
-      <Button onClick={() => onSave({ attendance_confirmed_at: new Date().toISOString() })}>
-        <Check className="h-4 w-4" /> Mark confirmed (replied YES on WhatsApp)
-      </Button>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+      <span className="font-bold">Attendance not marked</span>
+      <button type="button" onClick={() => onSave({ attendance_confirmed_at: new Date().toISOString() })} className="flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-900">
+        <Check className="h-4 w-4" /> Mark as will attend
+      </button>
     </div>
   );
 }
@@ -1688,7 +1684,7 @@ function UpcomingTable({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => 
                   {c.attendance_confirmed_at ? (
                     <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">✓ Will attend</span>
                   ) : (
-                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">Not confirmed yet</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-500">Not marked</span>
                   )}
                 </td>
                 <td className="px-5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
@@ -1759,7 +1755,7 @@ function CalCard({ e, clash, onOpen }: { e: CalEvent; clash: boolean; onOpen: (i
         {kind === "done" && <span className="mt-1 block text-[11px] font-bold text-slate-500">Session done</span>}
         {kind === "booked" && (
           <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${c.attendance_confirmed_at ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
-            {c.attendance_confirmed_at ? "✓ Will attend" : "Not confirmed"}
+            {c.attendance_confirmed_at ? "✓ Will attend" : "Not marked"}
           </span>
         )}
       </button>
