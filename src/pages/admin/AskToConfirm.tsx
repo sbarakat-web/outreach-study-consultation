@@ -30,14 +30,14 @@ interface LastSend {
 }
 
 /** "Tuesday, 8 December at 13:00" in the given time zone. */
-const dayAndTime = (iso: string, timeZone: string) => {
+export const dayAndTime = (iso: string, timeZone: string) => {
   const d = new Date(iso);
   const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...o, timeZone }).format(d);
   return `${part({ weekday: "long" })}, ${part({ day: "numeric", month: "long" })} at ${part({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
 };
 
 /** The call in the candidate's own country; null in Malta, or when their local time isn't certain. */
-function countryTime(c: Consultation, iso: string) {
+export function countryTime(c: Consultation, iso: string) {
   const tz = candidateTz(c);
   if (tz === "Europe/Malta") return null;
   try {
@@ -52,6 +52,27 @@ function countryTime(c: Consultation, iso: string) {
   } catch {
     return null;
   }
+}
+
+/** First name of the signed-in staff member, as candidates see it; null while loading, "" if unknown. */
+export function useSenderName() {
+  const { session } = useAuth();
+  const me = session?.user.email?.toLowerCase() ?? "";
+  const [sender, setSender] = useState<string | null>(SENDERS[me] ?? null);
+  useEffect(() => {
+    if (SENDERS[me]) return setSender(SENDERS[me]);
+    let live = true;
+    supabase
+      .from("staff_profiles")
+      .select("display_name")
+      .eq("email", me)
+      .maybeSingle()
+      .then(({ data }) => live && setSender(data?.display_name?.trim().split(/\s+/)[0] ?? ""));
+    return () => {
+      live = false;
+    };
+  }, [me]);
+  return sender;
 }
 
 export function confirmRequestText(c: Consultation, iso: string, sender: string) {
@@ -69,9 +90,7 @@ export function confirmRequestText(c: Consultation, iso: string, sender: string)
 
 /** Call awaiting confirmation: ask the candidate to confirm their time. One click emails them, then opens WhatsApp. */
 export function AskToConfirm({ c, at, onSent }: { c: Consultation; at: string; onSent: () => void }) {
-  const { session } = useAuth();
-  const me = session?.user.email?.toLowerCase() ?? "";
-  const [sender, setSender] = useState<string | null>(SENDERS[me] ?? null);
+  const sender = useSenderName();
   const [open, setOpen] = useState(false);
   // null = the standard message; text once the sender edits it.
   const [edited, setEdited] = useState<string | null>(null);
@@ -103,20 +122,6 @@ export function AskToConfirm({ c, at, onSent }: { c: Consultation; at: string; o
   useEffect(() => {
     loadLast();
   }, [loadLast]);
-
-  useEffect(() => {
-    if (SENDERS[me]) return setSender(SENDERS[me]);
-    let live = true;
-    supabase
-      .from("staff_profiles")
-      .select("display_name")
-      .eq("email", me)
-      .maybeSingle()
-      .then(({ data }) => live && setSender(data?.display_name?.trim().split(/\s+/)[0] ?? ""));
-    return () => {
-      live = false;
-    };
-  }, [me]);
 
   // A new time makes an edited message wrong.
   useEffect(() => setEdited(null), [at]);

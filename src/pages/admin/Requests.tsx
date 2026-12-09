@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, Eye, Trash2, CalendarCheck, ChevronLeft, ChevronRight, CalendarX2, RotateCcw, ThumbsUp, CalendarPlus, Check, CheckCircle2, ClipboardPaste, Clock, Copy, ExternalLink, FileText, Mail, MessageCircle, MessageSquare, Play, Plus, Presentation, Search, Star, UserRound, UsersRound, Video, X } from "lucide-react";
+import { AlertTriangle, Eye, Trash2, CalendarCheck, ChevronLeft, ChevronRight, CalendarX2, RotateCcw, ThumbsUp, CalendarPlus, Check, CheckCircle2, ClipboardPaste, Clock, Copy, ExternalLink, FileText, Mail, MessageCircle, MessageSquare, Play, Plus, Presentation, Search, Send, Star, UserRound, UsersRound, Video, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import {
   BOOKING_EMBED,
@@ -25,6 +25,7 @@ import { BookingReminderButton, CallPanel, PickAnotherButton } from "./CallPanel
 import { ReminderEditor } from "./ReminderEditor";
 import { CoursePicker } from "./CoursePicker";
 import { AskToConfirm } from "./AskToConfirm";
+import { FollowUp } from "./FollowUp";
 import { CommentHistory } from "./CommentHistory";
 import { readEnrolment } from "../OnlineEnrolment";
 import { candidateTime, cleanMeetLink, confirmWithMeet, googleApi, maltaTime, needsBooking, notifyCandidate, waitingWhatsApp } from "./calls";
@@ -831,7 +832,7 @@ function CallBadge({ c }: { c: Row }) {
   return <span className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${style}`}>{label}</span>;
 }
 
-type DetailTab = "call" | "confirmation" | "profile" | "documents" | "comments";
+type DetailTab = "call" | "confirmation" | "followup" | "profile" | "documents" | "comments";
 
 function Detail({ c, all, onClose, onSaved, onNext }: { c: Row; all: Row[]; onClose: () => void; onSaved: () => void; onNext?: () => void }) {
   // Opens on Confirmation while the call awaits it (book on the Google page first), otherwise on Call.
@@ -983,6 +984,7 @@ function Detail({ c, all, onClose, onSaved, onNext }: { c: Row; all: Row[]; onCl
               [
                 ["confirmation", "Confirmation", CalendarPlus, awaiting ? "To book" : null],
                 ["call", "Call", CalendarCheck, callStage(c) === "none" ? null : CALL_STAGE_LABELS[callStage(c)]],
+                ["followup", "Follow-up", Send, null],
                 ["profile", "Profile", UserRound, null],
                 ["documents", "Documents", FileText, `${requiredDocs.filter((t) => hasDoc(t.key)).length}/${requiredDocs.length}`],
                 ["comments", "Comments", MessageSquare, c.admin_notes ? "•" : null],
@@ -1102,6 +1104,15 @@ function Detail({ c, all, onClose, onSaved, onNext }: { c: Row; all: Row[]; onCl
                 </ul>
               )}
             </div>
+          )}
+
+          {tab === "followup" && (
+            <FollowUp
+              key={c.id}
+              c={c}
+              defaultKind={["requested", "reviewed"].includes(callStage(c)) || c.preferred_call_at || c.requested_call_times.length ? "booked_unconfirmed" : "not_booked"}
+              onSent={onSaved}
+            />
           )}
 
           {tab === "comments" && (
