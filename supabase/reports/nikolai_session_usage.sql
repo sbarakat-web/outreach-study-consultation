@@ -4,7 +4,6 @@ with p as (
   select 'ncalleja@outreachrecruitment.net'::text as email,
          (now() at time zone 'Europe/Malta')::date - 1 as day_from
 ),
-me as (select u.id from auth.users u, p where lower(u.email) = p.email),
 events as (
   -- Sign-ins and "still using the app" signals (the session refreshes about every hour while a page is open).
   select a.created_at as at,
@@ -35,9 +34,11 @@ events as (
   from public.consultations c, p
   where c.call_status = 'confirmed' and c.preferred_call_at >= p.day_from and c.preferred_call_at < now() + interval '1 day'
 )
-select to_char(at at time zone 'Europe/Malta', 'Dy DD Mon, HH24:MI') as "when (Malta)", what, lead, detail
-from events
-union all
-select '— last sign-in ever', to_char(u.last_sign_in_at at time zone 'Europe/Malta', 'Dy DD Mon YYYY, HH24:MI'), null, null
-from auth.users u, p where lower(u.email) = p.email
-order by 1 desc;
+select "when (Malta)", what, lead, detail from (
+  select at as sort_at, to_char(at at time zone 'Europe/Malta', 'Dy DD Mon, HH24:MI') as "when (Malta)", what, lead, detail
+  from events
+  union all
+  select 'infinity'::timestamptz, to_char(u.last_sign_in_at at time zone 'Europe/Malta', 'Dy DD Mon YYYY, HH24:MI'), '⏱ Last sign-in ever', null, null
+  from auth.users u, p where lower(u.email) = p.email
+) r
+order by sort_at desc;
