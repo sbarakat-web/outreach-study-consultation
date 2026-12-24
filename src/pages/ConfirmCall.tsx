@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CalendarCheck, CheckCircle2, Clock, Video } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import { CALL_MINUTES, formatSlot, waLink, whatsappNumber } from "../lib/options";
+import { CALL_MINUTES, formatSlot, waLink, whatsappNumber, DIRECT_BOOKING_DAYS } from "../lib/options";
 import { useFreeTimes } from "../lib/freeTimes";
 import { currentLocale, useI18n } from "../lib/i18n";
 import { Alert, Button, Card, Spinner } from "../components/ui";
@@ -178,7 +178,8 @@ export function AttendBox({ by, saving, strong, onAttend }: { by: string; saving
 /** Free slots from the adviser's Google Calendar, in the candidate's own time zone and language. */
 function PickTime({ saving, error, onBack, onPick }: { saving: boolean; error: string; onBack: () => void; onPick: (iso: string) => void }) {
   const { t } = useI18n();
-  const { times, loading } = useFreeTimes();
+  // The reschedule link is saved by confirm-call, which accepts the next week only.
+  const { times, loading } = useFreeTimes(undefined, DIRECT_BOOKING_DAYS);
   const [at, setAt] = useState("");
 
   return (

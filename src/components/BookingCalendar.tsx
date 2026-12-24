@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarCheck, CalendarPlus, CalendarX2, Check, ChevronLeft, ChevronRight, Download, Info, Video } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
-import { CALL_MINUTES, callStage, formatSlot } from "../lib/options";
+import { CALL_MINUTES, callStage, formatSlot, DIRECT_BOOKING_DAYS } from "../lib/options";
 import { useFreeTimes } from "../lib/freeTimes";
 import type { Consultation } from "../lib/types";
 import { Alert, Button } from "./ui";
@@ -90,9 +90,18 @@ export function BookingCalendar({
       onRequested();
       return;
     }
-    const { data, error } = await supabase.functions.invoke("book-call", { body: { consultationId: c.id, at: picked.toISOString() } });
+    // Later than a week: saved in the database (the email service only accepts the next week).
+    const later = picked.getTime() > Date.now() + DIRECT_BOOKING_DAYS * 86_400_000;
+    let code: string | null = null;
+    if (later) {
+      const { error } = await supabase.rpc("book_call_later", { p_consultation_id: c.id, p_at: picked.toISOString() });
+      const m = error?.message ?? "";
+      code = !error ? null : m.includes("TAKEN") ? "taken" : m.includes("TOO_LATE") ? "too-late" : m.includes("INVALID_TIME") ? "invalid-time" : "failed";
+    } else {
+      const { data, error } = await supabase.functions.invoke("book-call", { body: { consultationId: c.id, at: picked.toISOString() } });
+      code = data?.error ?? (error ? "failed" : null);
+    }
     setSaving(false);
-    const code = data?.error ?? (error ? "failed" : null);
     if (code) {
       setError(
         code === "taken" ? t("cal.errTaken") : code === "too-late" ? t("cal.errConfirmed") : code === "invalid-time" ? t("cal.errTime") : t("cal.errFailed"),

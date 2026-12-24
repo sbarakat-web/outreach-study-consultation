@@ -130,7 +130,9 @@ export const REVIEW_CHECKLIST = [
 
 // Call times (Malta), matching the Google appointment schedule "Study in Malta": Mon–Fri, 20-minute calls
 // starting on the hour from 09:00 to 16:00. Must match supabase/functions/_shared/slots.ts.
-const CALL_HOURS = { tz: "Europe/Malta", weekdays: [1, 2, 3, 4, 5], from: 9, to: 17, stepMinutes: 60, days: 7, minHoursAhead: 12 };
+const CALL_HOURS = { tz: "Europe/Malta", weekdays: [1, 2, 3, 4, 5], from: 9, to: 17, stepMinutes: 60, days: 21, minHoursAhead: 12 };
+/** Times up to this many days ahead are booked through the email service (book-call); later ones via book_call_later. */
+export const DIRECT_BOOKING_DAYS = 7;
 
 // UTC instant for a wall-clock time in CALL_HOURS.tz (Date.UTC handles day overflow).
 function zonedTime(y: number, m: number, d: number, h: number, min: number) {
@@ -152,7 +154,7 @@ function zonedTime(y: number, m: number, d: number, h: number, min: number) {
   return new Date(guess - (shown - guess));
 }
 
-export function callTimes(now = new Date(), minHoursAhead = CALL_HOURS.minHoursAhead): Date[] {
+export function callTimes(now = new Date(), minHoursAhead = CALL_HOURS.minHoursAhead, days = CALL_HOURS.days): Date[] {
   const today = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", { timeZone: CALL_HOURS.tz, year: "numeric", month: "numeric", day: "numeric" })
       .formatToParts(now)
@@ -161,7 +163,7 @@ export function callTimes(now = new Date(), minHoursAhead = CALL_HOURS.minHoursA
   const [y, m, d] = [+today.year, +today.month - 1, +today.day];
   const earliest = now.getTime() + minHoursAhead * 3600_000;
   const out: Date[] = [];
-  for (let i = 0; i <= CALL_HOURS.days; i++) {
+  for (let i = 0; i <= days; i++) {
     if (!CALL_HOURS.weekdays.includes(new Date(Date.UTC(y, m, d + i)).getUTCDay())) continue;
     for (let t = CALL_HOURS.from * 60; t < CALL_HOURS.to * 60; t += CALL_HOURS.stepMinutes) {
       const at = zonedTime(y, m, d + i, Math.floor(t / 60), t % 60);

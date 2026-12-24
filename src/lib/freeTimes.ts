@@ -6,8 +6,8 @@ import { CALL_MINUTES, callTimes } from "./options";
  * Call times that are actually free: weekday call hours minus confirmed calls and the
  * adviser's Google Calendar busy times. Shared by the candidate calendar and the admin slot picker.
  */
-export function useFreeTimes(minHoursAhead?: number) {
-  const allTimes = useMemo(() => callTimes(new Date(), minHoursAhead), [minHoursAhead]);
+export function useFreeTimes(minHoursAhead?: number, days?: number) {
+  const allTimes = useMemo(() => callTimes(new Date(), minHoursAhead, days), [minHoursAhead, days]);
   const [blocked, setBlocked] = useState<{ start: number; end: number }[] | null>(null);
   const [google, setGoogle] = useState(false);
 
