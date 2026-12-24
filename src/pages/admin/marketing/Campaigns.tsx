@@ -8,7 +8,7 @@ import { useTemplates } from "./Templates";
 import { loadSettings, type MarketingSettings } from "./shared";
 
 interface Segment {
-  preset?: "all_leads" | "all" | "no_call" | "docs_missing";
+  preset?: "all_leads" | "with_account" | "all" | "no_call" | "docs_missing";
   statuses?: string[];
   country?: string;
   course?: string;
@@ -40,6 +40,7 @@ interface SendRow {
 
 const PRESETS = [
   { value: "all_leads", label: "All leads — candidates + imported contacts (Google Sheet, Boosting, invites)" },
+  { value: "with_account", label: "Candidates with an account (signed up on the platform)" },
   { value: "all", label: "Candidates only (filled in the form)" },
   { value: "no_call", label: "Applied, no call booked yet" },
   { value: "docs_missing", label: "Interviewed, documents missing" },
@@ -110,6 +111,7 @@ export function Campaigns() {
       {creating ? (
         <NewCampaign
           initialTemplate={linked.get("template") ?? ""}
+          initialAudience={linked.get("audience") === "with_account" ? "with_account" : "all_leads"}
           onClose={() => setCreating(false)}
           onDone={(text) => {
             setCreating(false);
@@ -347,7 +349,7 @@ function Bars({ items }: { items: { label: string; value: number; of: number; ba
   );
 }
 
-function NewCampaign({ initialTemplate = "", onClose, onDone }: { initialTemplate?: string; onClose: () => void; onDone: (msg: string) => void }) {
+function NewCampaign({ initialTemplate = "", initialAudience = "all_leads", onClose, onDone }: { initialTemplate?: string; initialAudience?: "all_leads" | "with_account"; onClose: () => void; onDone: (msg: string) => void }) {
   const { templates } = useTemplates();
   const [settings, setSettings] = useState<MarketingSettings | null>(null);
   const [name, setName] = useState("");
@@ -355,13 +357,14 @@ function NewCampaign({ initialTemplate = "", onClose, onDone }: { initialTemplat
   const [subjectA, setSubjectA] = useState("");
   const [abTest, setAbTest] = useState(false);
   const [subjectB, setSubjectB] = useState("");
-  const [segment, setSegment] = useState<Segment>({ preset: "all_leads", statuses: [] });
+  const [segment, setSegment] = useState<Segment>({ preset: initialAudience, statuses: [] });
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState("");
   const [localMorning, setLocalMorning] = useState(true);
   const [count, setCount] = useState<{ count: number; sample: string[]; candidates?: number; contacts?: number } | null>(null);
   const [needsSql, setNeedsSql] = useState(false);
-  const allLeads = segment.preset === "all_leads";
+  // Audiences counted and queued in the database (no edge function needed).
+  const allLeads = segment.preset === "all_leads" || segment.preset === "with_account";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -380,8 +383,8 @@ function NewCampaign({ initialTemplate = "", onClose, onDone }: { initialTemplat
   // Live audience size
   useEffect(() => {
     const id = setTimeout(async () => {
-      if (segment.preset === "all_leads") {
-        const { data, error } = await supabase.rpc("campaign_all_leads_count", { p_topic: template?.topic ?? "news" });
+      if (segment.preset === "all_leads" || segment.preset === "with_account") {
+        const { data, error } = await supabase.rpc("campaign_all_leads_count", { p_topic: template?.topic ?? "news", p_preset: segment.preset });
         setNeedsSql(error?.code === "PGRST202");
         return setCount(data?.count !== undefined ? data : null);
       }
@@ -408,7 +411,7 @@ function NewCampaign({ initialTemplate = "", onClose, onDone }: { initialTemplat
         subject_a: subjectA.trim(),
         subject_b: abTest ? subjectB.trim() : null,
         topic: template.topic,
-        segment: allLeads ? { preset: "all_leads" } : segment,
+        segment: allLeads ? { preset: segment.preset } : segment,
         scheduled_at: when === "later" ? new Date(at).toISOString() : null,
         local_morning: localMorning,
       })
@@ -424,7 +427,7 @@ function NewCampaign({ initialTemplate = "", onClose, onDone }: { initialTemplat
       setBusy(false);
       if (e3) {
         await supabase.from("marketing_campaigns").delete().eq("id", camp.id).eq("status", "draft");
-        return setError(e3.code === "PGRST202" ? "Run the “All leads” SQL file first (link under the audience)." : e3.message.includes("NO_RECIPIENTS") ? "No leads match this audience." : e3.message);
+        return setError(e3.code === "PGRST202" ? "Run the audience SQL file first (link under the audience)." : e3.message.includes("NO_RECIPIENTS") ? "No leads match this audience." : e3.message);
       }
       return onDone(`${n} recipients · ${when === "later" || localMorning ? "scheduled" : "sending now (about 200 a minute)"}.`);
     }
@@ -509,13 +512,13 @@ function NewCampaign({ initialTemplate = "", onClose, onDone }: { initialTemplat
           </>
           )}
           <p className="text-sm">
-            <strong>{count?.count ?? "…"}</strong> {allLeads ? "leads" : "candidates"} match
-            {allLeads && count?.candidates !== undefined && <span className="text-slate-500"> ({count.candidates} candidates + {count.contacts} imported contacts)</span>}
+            <strong>{count?.count ?? "…"}</strong> {segment.preset === "all_leads" ? "leads" : "candidates"} match
+            {segment.preset === "all_leads" && count?.candidates !== undefined && <span className="text-slate-500"> ({count.candidates} candidates + {count.contacts} imported contacts)</span>}
             {count?.sample.length ? <span className="text-slate-500"> — {count.sample.join(", ")}{count.count > count.sample.length ? "…" : ""}</span> : null}
             <span className="block text-xs text-slate-400">Unsubscribed people and those who opted out of this type of email are excluded automatically{allLeads ? "; each email address gets it only once" : ""}.</span>
             {needsSql && (
-              <a className="block text-xs font-bold text-brand hover:underline" target="_blank" rel="noreferrer" href="https://github.com/sbarakat-web/outreach-study-consultation/raw/main/supabase/migrations/20261209160000_campaign_all_leads.sql">
-                “All leads” needs one SQL file to be run first — open it
+              <a className="block text-xs font-bold text-brand hover:underline" target="_blank" rel="noreferrer" href="https://github.com/sbarakat-web/outreach-study-consultation/raw/main/supabase/migrations/20261224100000_start_2027_template_account_audience.sql">
+                This audience needs one SQL file to be run first — open it
               </a>
             )}
           </p>
